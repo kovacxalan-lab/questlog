@@ -1,3 +1,4 @@
+import {levelFor} from './ranks.js'
 import {world} from './world.js'
 export function date(offset=0){
  const d=new Date();d.setDate(d.getDate()+offset);return d
@@ -18,7 +19,7 @@ export function stats(data){
  let xp=0,streak=0
  for(const q of Object.values(data.log).flat())xp+=q.xp
  for(let i=data.log[day()]?.length?0:-1;data.log[day(i)]?.length;i--)streak++
- return {xp,streak,coins:xp/10+world(data,day()).extras+journey(data).bonus-data.spent.reduce((s,r)=>s+r.cost,0),level:1+Math.floor(xp/200)}
+ return {xp,streak,coins:xp/10+world(data,day()).extras+journey(data).bonus-data.spent.reduce((s,r)=>s+r.cost,0),level:levelFor(xp)}
 }
 
 // Derive rewards from the completion log so a repeated tap cannot mint coins.

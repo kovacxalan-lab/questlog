@@ -1,3 +1,4 @@
+import {rankOverview,rankLink,rankFor} from './ranks.js'
 import {training,world,roll,finishFocus,completion,canOpen,tiers,buildings,built,relics,gear} from './world.js'
 import {pixel,item as itemArt} from './art.js'
 import {page,dice,activity} from './screens.js'
@@ -16,6 +17,7 @@ scenery()
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const dlg=$('dialog'),form=$('form'),key='questlog-v1'
 let data=JSON.parse(localStorage.getItem(key))||initial,today=day(),timer
+let preview, ranksBack='Progress'
 const tabs={Quests:ListChecks,Trail:TrailMap,Village:House,Progress:ChartNoAxesColumn,Rewards:Gift}
 function notify(msg){
  clearTimeout(timer);$('output').textContent=msg
@@ -27,19 +29,19 @@ function save(msg){
 function render(){
  today=day()
  const screen=['Village','Focus','Album','Season'].find(n=>'#'+n.toLowerCase()===location.hash)
- const tab=screen?'Village':Object.keys(tabs).find(t=>'#'+t.toLowerCase()===location.hash)||'Quests'
+ const viewingRanks=location.hash==='#ranks'
+ const tab=viewingRanks?'Progress':screen?'Village':Object.keys(tabs).find(t=>'#'+t.toLowerCase()===location.hash)||'Quests'
  const {xp,coins,level,streak}=stats(data)
- $('article').className=tab.toLowerCase()
+ $('article').className=viewingRanks?'ranks':tab.toLowerCase()
  const complete=data.log[today]||[]
  const quests=data.quests.filter(q=>q.daily||q.day===today)
- const rank=['Novice','Explorer','Pathfinder','Ranger','Trailblazer','Legend'][Math.min(5,level-1)]
  $('nav').innerHTML=Object.entries(tabs).map(([name,i])=>`<a href="#${name.toLowerCase()}" ${name===tab?'aria-current="page"':''}>${icon(i)}${name}</a>`).join('')
  $('aside').innerHTML=`<a href="#progress" title="Day streak" aria-label="${streak} day streak">${glyph('fire')}${streak}</a><a href="#rewards" title="Coins" aria-label="${coins} coins">${glyph('coin')}${coins}</a><button aria-label="Game settings" data-do="settings">${icon(Settings)}</button>`
- $('section').innerHTML=tab==='Quests'?headerArt(data,rank,level,xp):''
+ $('section').innerHTML=tab==='Quests'?headerArt(data,xp):''
  const heading=(title,sub,add)=>`<div class="heading"><div><h1>${title}</h1><small>${sub}</small></div>${add?`<button class="primary" data-do="add">${icon(Plus)}Add ${add}</button>`:''}</div>`
  const more=(i,name)=>`<button data-do="edit" data-i="${i}" aria-label="Edit ${esc(name)}">${icon(Ellipsis)}</button>`
  let html=''
- if(tab==='Quests'){
+ if(viewingRanks){html=rankOverview(xp,preview,ranksBack)}else if(tab==='Quests'){
  const target=bonusId(data)
  html='<div class="worklist">'+heading('Daily quests',date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+' <span>/</span> '+complete.length+' of '+quests.length+' done','quest')
  html+=quests.map(q=>{
@@ -51,7 +53,7 @@ function render(){
  }else if(tab==='Village'){html=page(data,screen)
  }else if(tab==='Progress'){
  html=heading('Progress',`${xp} total XP · ${streak} day streak`)
- html+=activity(data)+'<p>Complete one quest each day to keep your streak. Every 200 XP earns a level.</p><h2>Last seven days</h2>'
+ html+=rankLink(xp)+'<h2>Last seven days</h2>'+activity(data)+'<p>Complete one quest each day to keep your streak.</p>'
  for(let i=0;i>-7;i--){
  const done=data.log[day(i)]||[]
  html+=`<div class="row ${done.length?"":"empty"}"><div class="name">${i?date(i).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}):'Today'}<small>${done.map(q=>esc(q.name)).join(' · ')||'No quests completed'}</small></div><b>${done.reduce((a,q)=>a+q.xp,0)} XP</b></div>`
@@ -82,6 +84,13 @@ document.addEventListener('click',e=>{
  const action=button.dataset.do,i=Number(button.dataset.i)
  const reward=location.hash==='#rewards',items=reward?data.rewards:data.quests,item=items[i],noun=reward?'reward':'quest'
  const {coins,level}=stats(data)
+ if(action==='preview'){
+  if(preview===i)return
+  preview=i
+  $('article').innerHTML=rankOverview(stats(data).xp,i,ranksBack)
+  document.querySelector('.ladder [aria-pressed=true]').focus({preventScroll:true})
+  return
+ }
  if(action==='close')return dlg.close()
  if(day()!==today){dlg.close();render();return}
  if(action==='settings')return modal('Game settings',`<p id="syncMessage">${esc($('#sync').textContent)}</p><p>Your private cloud save updates across devices. If offline, keep this browser’s data until it syncs. Finish the daily mission marked with a yellow target to earn two extra coins. Daily quests reset at local midnight. Finish one to keep your streak.</p><label><input type="checkbox" name="buzz" ${data.buzz?'checked':''}> Vibrate on completion where supported</label>`,'Save settings',f=>{data.buzz=f.has('buzz');save()})
@@ -152,7 +161,9 @@ document.addEventListener('click',e=>{
  log.push(completion(data,item,today))
  if(data.buzz)navigator.vibrate?.(20)
  const earned=stats(data).coins-coins
- save((stats(data).level>level?'Level up! ':'')+'+'+item.xp+' XP · +'+earned+(earned===1?' coin':' coins')+' · +1 roll')
+ const after=stats(data)
+ const promotion=after.level>level?(rankFor(after.xp)!==rankFor(after.xp-item.xp)?rankFor(after.xp).name+' unlocked! ':'Level '+after.level+'! '):''
+ save(promotion+'+'+item.xp+' XP · +'+earned+(earned===1?' coin':' coins')+' · +1 roll')
  }
  document.querySelectorAll('[data-do=toggle]')[data.quests.slice(0,i).filter(q=>q.daily||q.day===today).length]?.focus({preventScroll:true})
  return
@@ -169,7 +180,13 @@ document.addEventListener('click',e=>{
  })
  if(item)$('#remove').onclick=()=>modal('Delete '+noun+'?',`<p>${esc(item.name)}</p>`,'Delete',()=>{items.splice(i,1);save()})
 })
-window.onhashchange=()=>{dlg.close();render();scrollTo(0,0)}
+window.onhashchange=e=>{
+ preview=undefined
+ if(location.hash==='#ranks')ranksBack=new URL(e.oldURL).hash==='#progress'?'Progress':'Quests'
+ dlg.close()
+ render()
+ scrollTo(0,0)
+}
 setInterval(()=>{if(day()!==today){dlg.close();render()}},10000)
 window.onstorage=e=>{if(e.key===key){data=JSON.parse(e.newValue)||initial;dlg.close();render()}}
 render()

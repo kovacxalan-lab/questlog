@@ -108,3 +108,17 @@ test('training affects future sessions only and spending survives reload',()=>{
  assert.equal(world(restored,day()).damage,11)
  assert.equal(stats(restored).coins,5)
 })
+import {ranks,levelFor,rankFor,rankOverview,emblem} from './ranks.js'
+test('rank thresholds, distinct emblems, locked previews and levels beyond Legend',()=>{
+ assert.deepEqual(ranks.map(r=>r.xp),[0,200,400,600,800,1000])
+ assert.equal(new Set(ranks.map(emblem)).size,6)
+ for(const [index,rank] of ranks.entries()){
+  assert.equal(rankFor(rank.xp),rank)
+  assert.equal(levelFor(rank.xp),index+1)
+  if(index)assert.equal(rankFor(rank.xp-1),ranks[index-1])
+ }
+ assert.equal(rankFor(2450).name,'Legend')
+ assert.equal(levelFor(2450),13)
+ assert.match(rankOverview(175,5,'Progress'),/825 XP to unlock/)
+ assert.match(rankOverview(2450,undefined,'Quests'),/Legend is the highest rank/)
+})

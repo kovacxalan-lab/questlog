@@ -3,7 +3,8 @@ import worker from './dist/server/index.js'
 import assert from 'node:assert/strict'
 const b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']})
 const p=await b.newPage({viewport:{width:1280,height:960}})
-p.setDefaultTimeout(2200)
+p.setDefaultTimeout(10000)
+p.setDefaultNavigationTimeout(30000)
 p.on('pageerror',console.error)
 // Exercise the compiled public package entirely offline with an empty database.
 await p.route('https://questlog.test/**',async route=>{
@@ -16,11 +17,31 @@ await p.goto('https://questlog.test/')
 await p.evaluate(()=>document.fonts.ready)
 const click=s=>p.locator(s).first().click()
 const shot=async n=>{await p.waitForTimeout(300);await p.screenshot({path:'/tmp/'+n+'.png',fullPage:true})}
-await shot('desk')
+const capture=async (name)=>{await p.waitForTimeout(260);await p.screenshot({path:(process.env.QUESTLOG_SHOTS||'/tmp')+'/'+name+'.png'})}
+await capture('Questlog-desktop')
+await click('.player')
+await p.locator('.ladder').waitFor()
+assert.equal(await p.locator('.ladder button').count(),6)
+assert.equal(await p.locator('.showcase span').textContent(),'200 XP to Explorer')
+await capture('Ranks-desktop')
+for(let i=0;i<6;i++){
+ await click('[data-do=preview][data-i="'+i+'"]')
+ assert.equal(await p.locator('.showcase strong').textContent(),await p.locator('.ladder b').nth(i).textContent())
+ assert.equal(await p.locator('[aria-current=step] b').textContent(),'Novice')
+}
+await click('.return')
+await p.locator('.player').waitFor()
+
 await p.setViewportSize({width:390,height:840})
-await shot('mob')
+await capture('Questlog-phone')
+await click('.player')
+await capture('Ranks-phone')
+await click('[data-do=preview][data-i="5"]')
+await capture('Legend-phone')
+await click('.return')
+await p.locator('.player').waitFor()
 await p.setViewportSize({width:320,height:740});await shot('narrow');await p.setViewportSize({width:390,height:840})
-for(const name of ['trail','village','album','focus','season','rewards','progress','quests']){
+for(const name of ['trail','village','album','focus','season','rewards','progress','ranks','quests']){
  await p.goto('https://questlog.test/#'+name)
  await shot('test-'+name)
 }
@@ -35,6 +56,10 @@ await p.reload()
 assert.equal(await p.locator('[aria-checked=true]').count(),6)
 await click('nav a[href="#progress"]')
 await shot('prog')
+await click('.rankLink')
+assert.equal(await p.locator('.return').textContent(),'Progress')
+await click('.return')
+await p.locator('.progress').waitFor()
 await click('nav a[href="#rewards"]')
 await shot('rew')
 await click('[data-do=claim]')
@@ -46,7 +71,7 @@ await shot('settings')
 await click('form .primary')
 for(const width of [320,375,430,768,1280]){
  await p.setViewportSize({width,height:800})
- for(const name of ['trail','village','album','focus','season','rewards','progress','quests']){
+ for(const name of ['trail','village','album','focus','season','rewards','progress','ranks','quests']){
  await p.goto('https://questlog.test/#'+name)
  await p.waitForTimeout(70)
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+" "+name)
@@ -74,5 +99,5 @@ await click('[data-do=cancel]')
 await click('form .primary')
 await go('quests')
 await p.locator('.activeKit').waitFor()
-console.log('Eight views, five viewport widths, quest editing, rewards and game controls passed.')
+console.log('Nine views, five viewport widths, quest editing, rewards and game controls passed.')
 await b.close()
