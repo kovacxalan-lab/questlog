@@ -1,0 +1,40 @@
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+const b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']})
+const p=await b.newPage({viewport:{width:1280,height:960}})
+p.setDefaultTimeout(2200)
+p.on('pageerror',console.error)
+await p.goto('http://localhost:3000')
+const click=s=>p.locator(s).first().click()
+const shot=async n=>{await p.waitForTimeout(300);await p.screenshot({path:'/tmp/'+n+'.png',fullPage:true})}
+await shot('desk')
+await p.setViewportSize({width:390,height:840})
+await shot('mob')
+await click('[data-do=add]')
+await p.fill('input[name=title]','Finish the cardiology question bank and review incorrect answers')
+await shot('edit')
+await click('form .primary')
+await click('[role=checkbox]')
+await click('[role=checkbox]')
+for(const el of await p.locator('[role=checkbox]').all())await el.click()
+await p.reload()
+assert.equal(await p.locator('[aria-checked=true]').count(),6)
+await click('nav a[href="#progress"]')
+await shot('prog')
+await click('nav a[href="#rewards"]')
+await shot('rew')
+await click('[data-do=claim]')
+await click('form .primary')
+await p.getByText('Redeemed',{exact:true}).waitFor()
+await click('nav a[href="#quests"]')
+await click('[data-do=settings]')
+await shot('settings')
+await click('form .primary')
+for(const width of [320,375,430,768,1280]){
+ await p.setViewportSize({width,height:800})
+ for(const a of await p.locator('nav a').all()){
+ await a.click()
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ }
+}
+await b.close()
