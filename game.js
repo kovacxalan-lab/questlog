@@ -1,3 +1,4 @@
+import {world} from './world.js'
 export function date(offset=0){
  const d=new Date();d.setDate(d.getDate()+offset);return d
 }
@@ -17,13 +18,13 @@ export function stats(data){
  let xp=0,streak=0
  for(const q of Object.values(data.log).flat())xp+=q.xp
  for(let i=data.log[day()]?.length?0:-1;data.log[day(i)]?.length;i--)streak++
- return {xp,streak,coins:xp/10+journey(data).bonus-data.spent.reduce((s,r)=>s+r.cost,0),level:1+Math.floor(xp/200)}
+ return {xp,streak,coins:xp/10+world(data,day()).extras+journey(data).bonus-data.spent.reduce((s,r)=>s+r.cost,0),level:1+Math.floor(xp/200)}
 }
 
 // Derive rewards from the completion log so a repeated tap cannot mint coins.
 export function journey(data){
  const weeks={}
- let steps=0,trios=0
+ let steps=(data.rolls||[]).reduce((s,n)=>s+n,0),trios=0
  const monday=stamp=>{
   const d=new Date(stamp+'T12:00:00')
   d.setDate(d.getDate()-(d.getDay()+6)%7)

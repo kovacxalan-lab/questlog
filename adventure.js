@@ -19,11 +19,11 @@ export function shop(data,coins){
  return `<div class="row">${sprite(i)}<div class="name">${name}<small>${kind} · ${have?'Unlocked':cost+' coins'}</small></div><button class="primary" data-do="pet" data-i="${i}" ${!have&&coins<cost?'disabled':''}>${active?'Unequip':have?'Equip':coins>=cost?'Unlock':(cost-coins)+' more'}</button></div>`
  }).join('')
 }
-export function trail(data,compact=false){
+export function trail(data,compact=false,controls=""){
  const {laps,position,steps,today,days,bonus}=journey(data)
  const remaining=3-position%3
  const next=position>=9?10:2
- const hint=remaining+' quest'+(remaining===1?'':'s')+' to +'+next+' coins'
+ const hint=remaining+' step'+(remaining===1?'':'s')+' to +'+next+' coins'
  const img=name=>`<img alt="" src="/${name}.png">`
  const title=['Sunset Ridge','Moonlit Pass','Dawn Valley'][laps%3]
  if(compact)return `<a href="#trail" class="trailLink">${img('gift')}<div>${title} · ${position}/12<small>${hint}</small></div><b>View trail ›</b></a>`
@@ -32,7 +32,7 @@ export function trail(data,compact=false){
  return `<div class="heading"><div><h1>${title}</h1><small>Lap ${laps+1} · ${steps} total steps · ${bonus} bonus coins earned</small></div></div>
  <div class="board theme${laps%3}">${tiles.map((slot,i)=>`<div class="tile ${i===position?'here':i<position?'passed':''}" style="grid-area:${1+Math.floor((slot-1)/4)}/${1+(slot-1)%4}" aria-label="Step ${i}${i===position?', you are here':''}">${i===position?(sprite(data.pet)||img('blade')):i%3===0?img(i?'coin':'gift'):i<position?'✓':i}<small>${i===position?'You':i%3===0?i?'+2':'+10':''}</small></div>`).join('')}
  <div class="middle"><strong>${position}/12</strong>${hint}</div></div>
- <p>Each quest moves you one space clockwise. Earn 2 coins at each coin tile and 10 when you finish a lap. Your position carries over each day.</p>
+ ${controls}<p>Each quest moves you one space and earns a roll. Roll for 1–6 extra spaces with equal odds. Cross checkpoints to collect bonuses. Earn 2 coins at each coin tile and 10 and a chest per lap. Your position carries over each day.</p>
  <a href="#quests" class="primary">Go to quests</a>
  <h2>Bonus goals</h2>${goal('Finish 3 quests today',today,3,3)}${goal('Finish quests on 4 days this week',days,4,8)}
  <p>Bonuses pay automatically. A new week starts Monday.</p>`

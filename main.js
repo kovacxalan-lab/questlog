@@ -1,17 +1,20 @@
+import {training,world,roll,finishFocus,completion,canOpen,tiers,buildings,built,relics,gear} from './world.js'
+import {pixel,item as itemArt,hero} from './art.js'
+import {page,dice,daily} from './screens.js'
 import {pets,sprite,owned,shop,trail} from './adventure'
 import {connect} from './sync'
 import '@fontsource-variable/dm-sans/index.css'
 import '@fontsource/jersey-10/latin-400.css'
 import './style.css'
-import {createElement,Map as TrailMap,ListChecks,ChartNoAxesColumn,Gift,Plus,Ellipsis,Check,X,Repeat2,CalendarDays,Settings} from 'lucide'
-import {day,date,initial,stats} from './game'
+import {createElement,House,Map as TrailMap,ListChecks,ChartNoAxesColumn,Gift,Plus,Ellipsis,Check,X,Repeat2,CalendarDays,Settings} from 'lucide'
+import {journey,day,date,initial,stats} from './game'
 const $=s=>document.querySelector(s)
 const icon=i=>createElement(i,{'aria-hidden':'true'}).outerHTML
 const img=n=>`<img alt="" src="/${n}.png">`
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const dlg=$('dialog'),form=$('form'),key='questlog-v1'
 let data=JSON.parse(localStorage.getItem(key))||initial,today=day(),timer
-const tabs={Quests:ListChecks,Trail:TrailMap,Progress:ChartNoAxesColumn,Rewards:Gift}
+const tabs={Quests:ListChecks,Trail:TrailMap,Village:House,Progress:ChartNoAxesColumn,Rewards:Gift}
 function notify(msg){
  clearTimeout(timer);$('output').textContent=msg
  timer=setTimeout(()=>$('output').textContent='',3100)
@@ -21,7 +24,8 @@ function save(msg){
 }
 function render(){
  today=day()
- const tab=Object.keys(tabs).find(t=>'#'+t.toLowerCase()===location.hash)||'Quests'
+ const screen=['Village','Focus','Album','Season'].find(n=>'#'+n.toLowerCase()===location.hash)
+ const tab=screen?'Village':Object.keys(tabs).find(t=>'#'+t.toLowerCase()===location.hash)||'Quests'
  const {xp,coins,level,streak}=stats(data)
  $('article').className=tab.toLowerCase()
  const complete=data.log[today]||[]
@@ -29,17 +33,18 @@ function render(){
  const rank=['Novice','Explorer','Pathfinder','Ranger','Trailblazer','Legend'][Math.min(5,level-1)]
  $('nav').innerHTML=Object.entries(tabs).map(([name,i])=>`<a href="#${name.toLowerCase()}" ${name===tab?'aria-current="page"':''}>${icon(i)}${name}</a>`).join('')
  $('aside').innerHTML=`<a href="#progress" title="Day streak" aria-label="${streak} day streak">${img('fire')}${streak}</a><a href="#rewards" title="Coins" aria-label="${coins} coins">${img('coin')}${coins}</a><button aria-label="Game settings" data-do="settings">${icon(Settings)}</button>`
- $('section').innerHTML=`<div>Level ${level}</div><strong>${rank}</strong><div class="bar"><div style="width:${xp%200/2}%"></div></div><b>${xp%200} / 200 XP</b>${sprite(data.pet)}`
+ $('section').innerHTML=`<div>Level ${level}</div><strong>${rank}</strong><div class="bar"><div style="width:${xp%200/2}%"></div></div><b>${xp%200} / 200 XP</b>${sprite(data.pet)}${data.outfit?hero(data):''}`
  const heading=(title,sub,add)=>`<div class="heading"><div><h1>${title}</h1><small>${sub}</small></div>${add?`<button class="primary" data-do="add">${icon(Plus)}Add ${add}</button>`:''}</div>`
  const more=(i,name)=>`<button data-do="edit" data-i="${i}" aria-label="Edit ${esc(name)}">${icon(Ellipsis)}</button>`
  let html=''
  if(tab==='Quests'){
- html=trail(data,true)+heading('Daily quests',icon(CalendarDays)+date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' <span>·</span> '+complete.length+'/'+quests.length+' done','quest')
+ html=trail(data,true)+daily(data,esc)+heading('Daily quests',icon(CalendarDays)+date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' <span>·</span> '+complete.length+'/'+quests.length+' done','quest')
  html+=quests.map(q=>{
  const done=complete.some(c=>c.id===q.id)
  return `<div class="row ${done?'done':''}"><button role="checkbox" aria-checked="${done}" data-do="toggle" data-i="${data.quests.indexOf(q)}"><i>${done?icon(Check):''}</i>${img(q.type)}<div class="name">${esc(q.name)}<small>${q.type} <span>·</span> ${q.daily?icon(Repeat2)+' Daily':'Once'}</small></div><b>+${q.xp} XP</b></button>${more(data.quests.indexOf(q),q.name)}</div>`
  }).join('')||'<p>Add your first quest to start earning XP.</p>'
- }else if(tab==='Trail'){html=trail(data)
+ }else if(tab==='Trail'){html=trail(data,false,dice(data))
+ }else if(tab==='Village'){html=page(data,screen)
  }else if(tab==='Progress'){
  html=heading('Progress',`${xp} total XP · ${streak} day streak`)
  html+='<p>Complete one quest each day to keep your streak. Every 200 XP earns a level.</p><h2>Last seven days</h2>'
@@ -53,8 +58,16 @@ function render(){
  html+=shop(data,coins)
  if(data.spent.length)html+='<h2>Redeemed</h2>'+data.spent.slice().reverse().map(r=>`<div class="row"><div class="name">${esc(r.name)}<small>${r.day}</small></div>−${r.cost} coins</div>`).join('')
  }
- $('article').innerHTML=html
+ $('article').innerHTML=html;tick()
 }
+function tick(){
+ const clock=$('.clock')
+ if(!clock||!data.timer)return
+ const seconds=Math.max(0,Math.ceil((data.timer.end-Date.now())/1000))
+ clock.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')
+ $('[data-do=finish]').disabled=seconds>0
+}
+setInterval(tick,1000)
 function modal(title,content,submit,fn){
  form.innerHTML=`<div class="heading"><h2 id="modal">${title}</h2><button type="button" aria-label="Close" data-do="close">${icon(X)}</button></div>${content}<button class="primary">${submit}</button>`
  form.onsubmit=e=>{e.preventDefault();fn(new FormData(form))}
@@ -68,6 +81,53 @@ document.addEventListener('click',e=>{
  if(action==='close')return dlg.close()
  if(day()!==today){dlg.close();render();return}
  if(action==='settings')return modal('Game settings',`<p>Your private cloud save updates across devices. If offline, keep this browser’s data until it syncs. Daily quests reset at local midnight. Finish one to keep your streak.</p><label><input type="checkbox" name="buzz" ${data.buzz?'checked':''}> Vibrate on completion where supported</label>`,'Save settings',f=>{data.buzz=f.has('buzz');save()})
+ if(action==='roll'){
+  const n=roll(data,today)
+  if(!n)return
+  const gain=stats(data).coins-coins
+  return save('Rolled '+n+(gain?' · +'+gain+' coins':''))
+ }
+ if(action==='open'){
+  const w=world(data,today)
+  if(canOpen(data,journey(data).laps,today)<1)return
+  data.chests=w.chests+1
+  const id=w.chests,prize=id%2?relics[(id-1)/2]:gear[id/2]
+  save()
+  return modal(prize||'Treasure chest',(prize?(id%2?pixel('Gem',(id-1)/2):itemArt(id/2)):pixel('Chest'))+'<p>+4 coins'+(prize?' · Added to your album':'')+'</p><a class="textLink" href="#album">View album ›</a>','Continue',()=>dlg.close())
+ }
+ if(action==='equip'){
+  if(world(data,today).unlocked<=2*i)return
+  const outfit=data.outfit??={}
+  outfit[i%3]=outfit[i%3]===i?null:i
+  return save('Outfit updated')
+ }
+ if(action==='train'){
+  const cost=tiers[training(data)]
+  if(!cost||coins<cost)return
+  return modal('Focus training','<p>Spend '+cost+' coins for 1 more damage on every finished session?</p>','Train',()=>{
+   data.spent.push({training:true,cost,day:today,name:'Focus training'})
+   save('Focus damage increased')
+  })
+ }
+ if(action==='build'){
+  const stage=built(data,i),cost=tiers[stage],name=buildings[i]
+  if(!cost||coins<cost)return
+  return modal(name+' · Level '+(stage+1),pixel(['House','Tower','Mill'][i])+'<p>Spend '+cost+' coins? You’ll have '+(coins-cost)+' left.</p>',stage?'Upgrade':'Build',()=>{
+   data.spent.push({building:i,cost,day:today,name:name+' · Level '+(stage+1)})
+   save(name+' reached level '+(stage+1))
+  })
+ }
+ if(action==='start'&&!data.timer&&[5,15,25].includes(i)){
+  data.timer={minutes:i,end:Date.now()+i*60000}
+  return save('Focus session started')
+ }
+ if(action==='cancel')return modal('End this session?','<p>Unfinished sessions give no damage or coins. Your previous progress stays safe.</p>','End session',()=>{delete data.timer;save()})
+ if(action==='finish'){
+  const before=world(data,today)
+  if(!finishFocus(data,today))return
+  const after=world(data,today)
+  return save((after.kills>before.kills?'Boss defeated · +1 chest':(after.damage-before.damage)+' damage')+' · +'+(after.extras-before.extras)+' coins')
+ }
  if(action==='pet'){
   const [name,kind,cost]=pets[i]
   if(owned(data,i)){data.pet=data.pet===i?null:i;return save()}
@@ -81,13 +141,14 @@ document.addEventListener('click',e=>{
  const index=log.findIndex(q=>q.id===item.id)
  if(index>=0){
  const [removed]=log.splice(index,1)
+ if(world(data,today).rolls<0||canOpen(data,journey(data).laps,today)<0){log.splice(index,0,removed);return notify('This quest already paid for a roll or chest.')}
  if(stats(data).coins<0){log.splice(index,0,removed);return notify('You already spent these coins. Earn more before undoing.')}
  save('Completion undone')
  }else{
- log.push({...item})
+ log.push(completion(data,item,today))
  if(data.buzz)navigator.vibrate?.(20)
  const earned=stats(data).coins-coins
- save((stats(data).level>level?'Level up! ':'')+'+'+item.xp+' XP · +'+earned+(earned===1?' coin':' coins')+' · +1 step')
+ save((stats(data).level>level?'Level up! ':'')+'+'+item.xp+' XP · +'+earned+(earned===1?' coin':' coins')+' · +1 roll')
  }
  document.querySelectorAll('[data-do=toggle]')[data.quests.slice(0,i).filter(q=>q.daily||q.day===today).length]?.focus({preventScroll:true})
  return

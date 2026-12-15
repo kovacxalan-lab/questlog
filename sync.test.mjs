@@ -34,15 +34,77 @@ test('legacy saves, bonuses, undo, laps and companions',()=>{
  list.pop()
  assert.equal(stats(data).coins,6)
  list.push(...Array(9).fill(q))
- assert.equal(stats(data).coins,42)
+ assert.equal(stats(data).coins-world(data,day()).extras,42)
  list.push(q)
- assert.equal(stats(data).coins,55)
+ assert.equal(stats(data).coins-world(data,day()).extras,55)
  assert.equal(journey(data).laps,1)
  assert.match(trail(data),/Moonlit Pass/)
  data.spent.push({pet:0,cost:8})
  assert.equal(owned(data,0),true)
  assert.match(shop(data,47),/Equip/)
- assert.equal(stats(data).coins,47)
+ assert.equal(stats(data).coins-world(data,day()).extras,47)
  const week={...initial,log:Object.fromEntries([1,2,3,4].map(n=>['2026-06-0'+n,[q]]))}
  assert.equal(journey(week).bonus,10)
+})
+import {world,roll,mission,completion,finishFocus,canOpen,built,week} from './world.js'
+import {dice,page,daily} from './screens.js'
+test('quest rolls, spending, chest unlocks and old saves',()=>{
+ const data=structuredClone(initial),stamp=day()
+ const target=mission(stamp,data.quests)
+ assert.equal(roll(data,stamp),0)
+ data.log[stamp]=[completion(data,target,stamp)]
+ assert.equal(world(data,stamp).extras,2)
+ assert.equal(roll(data,stamp,()=>0),1)
+ assert.equal(roll(data,stamp),0)
+ for(const q of data.quests)if(q!==target)data.log[stamp].push(completion(data,q,stamp))
+ assert.equal(roll(data,stamp,()=>0.999),6)
+ assert.equal(journey(data).steps,12)
+ assert.equal(world(data,stamp).seasonWins,1)
+ assert.equal(canOpen(data,1,stamp),2)
+ data.chests=1
+ data.spent.push({building:0,cost:6})
+ assert.equal(built(data,0),1)
+ assert.match(page(data,'Album'),/data-do="equip"/)
+ assert.match(page(data,'Village'),/stage1/)
+ assert.match(page(data,'Season'),/Tier 5/)
+ assert.match(page(data,'Focus'),/25 min/)
+ assert.match(trail(data,false,dice(data)),/Roll die/)
+ assert.match(daily(data,s=>s),/Earned/)
+})
+test('focus timer, combo cap, boss overkill and reset',()=>{
+ const data=structuredClone(initial)
+ for(const minutes of [25,25,15,5]){
+  data.timer={minutes,end:100}
+  assert.equal(finishFocus(data,'2026-03-01',99),false)
+  assert.equal(finishFocus(data,'2026-03-01',100),true)
+  assert.equal(finishFocus(data,'2026-03-01',101),false)
+ }
+ const w=world(data,'2026-03-02')
+ assert.equal(w.minutes,70)
+ assert.equal(w.kills,1)
+ assert.equal(w.extras,39)
+ assert.equal(w.nextCombo,1)
+ assert.deepEqual(data.sessions.map(s=>s.combo),[1,2,3,3])
+})
+test('Monday event turnover and monthly pass rewards persist',()=>{
+ const data=structuredClone(initial)
+ assert.equal(week('2026-03-01')+1,week('2026-03-02'))
+ for(let n=1;n<=28;n++)data.log['2026-02-'+String(n).padStart(2,'0')]=data.quests
+ const w=world(data,'2026-03-02')
+ assert.equal(w.month,0)
+ assert.equal(w.seasonWins,5)
+ assert.equal(w.amount,0)
+ assert(w.wins>=3)
+ assert.equal(w.extras,w.wins*12+25)
+})
+test('training affects future sessions only and spending survives reload',()=>{
+ const data=structuredClone(initial); data.log[day()]=[data.quests[2],data.quests[0]]
+ data.timer={minutes:5,end:0}
+ finishFocus(data,day())
+ data.spent.push({training:true,cost:6})
+ data.timer={minutes:5,end:0}
+ finishFocus(data,day())
+ const restored=JSON.parse(JSON.stringify(data))
+ assert.equal(world(restored,day()).damage,11)
+ assert.equal(stats(restored).coins,5)
 })

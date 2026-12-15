@@ -20,7 +20,7 @@ nav [aria-current]:after{content:'';position:absolute;bottom:0;background:curren
 aside{gap:16px;font-weight:750}
 aside img{width:26px}
 aside a{gap:2px}
-aside button,.row>button:last-child{color:var(--muted)}
+aside button,.row>button:last-child:not(.primary){color:var(--muted)}
 main{padding:32px 0 64px}
 section{border-radius:18px;background:linear-gradient(90deg,var(--shade),#302161d9 24%,transparent 62%),url(/valley.png) center/100% 100%;image-rendering:pixelated;color:var(--paper);padding:32px 40px;font-weight:700;min-height:224px}
 section>div:first-child{color:#e1cfff;font-size:18px}
@@ -48,7 +48,7 @@ i{border:2px solid #c5bfd5;border-radius:7px;width:24px;height:24px;flex:none;di
 .done small{display:none}
 .name{font-weight:700;flex:1;font-size:17px;overflow-wrap:anywhere;min-width:0}
 .row b{font-size:var(--sm);font-weight:800;white-space:nowrap}
-.row button:last-child:hover,form button[type=button]:hover{background:var(--soft);color:var(--accent)}
+.row button:last-child:not(.primary):hover,form button[type=button]:hover{background:var(--soft);color:var(--accent)}
 dialog{background:var(--paper);color:inherit;border:none;border-radius:var(--radius);width:min(92%,420px);padding:24px}
 dialog::backdrop{background:#20163477}
 dialog[open],output:not(:empty){animation:enter 200ms var(--ease)}
@@ -119,3 +119,48 @@ body:has(.trail) section{display:none}
 @media(max-width:840px){nav a{font-size:14px}.brand{font-size:30px}}
 @media(max-width:740px){nav{gap:4px}section .pet{right:7%;width:32px;height:32px}.board{aspect-ratio:1}.trailLink{font-size:14px;gap:6px}.row .pet{width:32px}}
 @media(max-width:370px){.trailLink img{display:none}.middle{padding:4px}.board{gap:4px;padding:6px}}
+nav{gap:18px}
+.pixel{width:44px;height:44px}
+body:has(.village) section{display:none}
+.village{max-width:680px;margin:auto}
+.switch,.actions,.profile,.battle,.daily,.town{display:flex;align-items:center;gap:12px}
+.switch{justify-content:space-between;margin-bottom:24px;border-bottom:1px solid var(--line);font-size:var(--sm)}
+.switch a{flex:1}
+.switch [aria-current]{color:var(--accent);box-shadow:0 2px var(--accent)}
+.daily{justify-content:space-between;padding-top:8px;font-size:var(--sm);font-weight:750}
+.daily>div{overflow-wrap:anywhere;min-width:0}
+.daily a,.textLink{color:var(--accent);white-space:nowrap;font-weight:750}
+.dice{margin-top:16px}
+.town,.battle{background:linear-gradient(transparent 48%,var(--shade)),url(/valley.png) center/cover;image-rendering:pixelated;border-radius:var(--radius);height:220px}
+.town{align-items:flex-end;justify-content:space-around;padding:0 12px 24px}
+.plot{display:grid;place-items:end center;width:30%;border-bottom:6px solid var(--soft);color:var(--paper);font:48px var(--pixel)}
+.plot span{opacity:.65}
+.plot svg{height:auto;width:52%;max-width:90px}
+.stage2 svg{width:68%;max-width:115px}
+.stage3 svg{width:86%;max-width:142px}
+.battle{margin-top:18px;justify-content:space-around;background-position:20% center;background-image:linear-gradient(#25194299,var(--shade)),url(/valley.png);color:var(--paper);padding:16px}
+.battle .pixel{width:32%;height:auto;max-width:128px}
+.battle strong{font-size:clamp(32px,8vw,52px);margin-bottom:8px}
+.battle div{width:54%;font-size:var(--sm)}
+progress{width:100%;height:18px;display:block;margin:10px 0}
+.battle progress{accent-color:#ff984a}
+.clock{text-align:center;font:72px var(--pixel)}
+.actions{justify-content:center;flex-wrap:wrap}
+.actions button{flex:1;white-space:nowrap}
+.albumGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sticker{display:grid;justify-items:center;align-content:center;min-height:144px;gap:6px;background:var(--paper);border-radius:var(--radius);font-size:var(--sm);font-weight:750;text-align:center;padding:8px}
+.locked svg{filter:grayscale(1);opacity:.45}
+.locked{background:var(--soft)}
+.avatar{width:112px;height:100px;position:relative;flex:none}
+.avatar svg{position:absolute;height:auto}
+.avatar .Hero{width:64%;bottom:0;left:15%}
+.avatar .Crown{width:46%;top:6%;left:24%}
+.avatar .Cape{width:70%;bottom:0;left:0}
+.avatar .Staff{width:47%;right:0;bottom:0}
+section .avatar{position:absolute;right:26%;bottom:24%}
+@media(max-width:1090px){nav{gap:10px}nav svg{display:none}aside{gap:4px}}
+@media(max-width:930px){header .wrap{height:auto;flex-wrap:wrap;gap:0;padding-top:8px}nav{order:3;width:100%;height:48px;justify-content:space-between;font-size:var(--sm)}}
+@media(max-width:740px){nav{gap:2px}nav a{font-size:clamp(12px,3.3vw,14px)}.town{height:170px}.albumGrid{grid-template-columns:repeat(2,1fr)}.actions,.switch{gap:6px}section .avatar{width:68px;height:62px;right:25%}.row .pixel{width:32px}.sticker{font-size:14px}.daily{gap:6px}.switch{font-size:14px}}
+.row>.primary:last-child{margin-right:8px}
+.profile{margin-bottom:20px}
+@media(max-width:740px){.row>.primary:last-child{margin-right:10px}}
