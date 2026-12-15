@@ -1,6 +1,6 @@
 import {day,date,journey,stats} from './game.js'
 import {training,world,canOpen,events,buildings,tiers,built,gear,relics,bosses,season,mission} from './world.js'
-import {hero,item,pixel} from './art.js'
+import {hero,item,pixel,orbit} from './art.js'
 import {sprite,pets,owned} from './adventure.js'
 const btn=(action,text,i=0,disabled=false)=>`<button class="primary" data-do="${action}" data-i="${i}" ${disabled?'disabled':''}>${text}</button>`
 const meter=(n,target)=>`<progress value="${Math.min(n,target)}" max="${target}"></progress>`
@@ -24,7 +24,7 @@ export function page(data,screen){
  if(screen==='Village'){
  const scene=buildings.map((name,i)=>{
  const n=built(data,i)
- return `<div class="plot stage${n}">${n?pixel(['House','Tower','Mill'][i]):'<span>+</span>'}</div>`
+ return `<div class="plot stage${n}">${pixel(['House','Tower','Mill'][i])}</div>`
  }).join('')
  return top+`<div class="town">${scene}</div><div class="heading"><div><h1>Willow Vale</h1><small>${coins} coins · ${buildings.reduce((n,_,i)=>n+built(data,i),0)}/9 upgrades</small></div></div>`+buildings.map((name,i)=>{
  const n=built(data,i),cost=tiers[n]
@@ -41,7 +41,7 @@ export function page(data,screen){
  if(screen==='Season'){
  const goal=['quests','XP','active days'][w.theme]
  const sunday=date((7-date().getDay())%7).toLocaleDateString('en-US',{month:'short',day:'numeric'})
- return top+`<h1>${events[w.theme]}</h1><p>Weekly event · through Sunday, ${sunday}</p>
+ return top+`<div class="seasonArt">${orbit(w.theme)}<div><h1>${events[w.theme]}</h1><small>Weekly event · ends ${sunday}</small></div></div>
  ${meter(w.amount,w.goal)}<small>${w.amount} / ${w.goal} ${goal} · ${w.amount>=w.goal?'Earned':'Earn'} 12 coins and a chest</small>
  <h2>${date().toLocaleDateString('en-US',{month:'long'})} pass</h2><p>${plural(w.month,'quest')} completed this month. Each tier pays 5 coins and a chest automatically. Unopened chests carry over.</p>
  ${season.map((n,i)=>`<div class="row">${pixel('Chest')}<div class="name">Tier ${i+1}<small>${n} quests</small></div><b>${w.month>=n?'Earned':(n-w.month)+' left'}</b></div>`).join('')}<a class="textLink" href="#trail">Open chests on the trail ›</a>`
@@ -53,4 +53,10 @@ export function page(data,screen){
  <h2>Equipment</h2><div class="albumGrid">${gear.map((name,i)=>tile(item(i),name,w.unlocked>2*i,btn('equip',data.outfit?.[i%3]===i?'Remove':'Equip',i))).join('')}</div>
  <h2>Relics</h2><div class="albumGrid">${relics.map((name,i)=>tile(pixel('Gem',i),name,w.unlocked>2*i+1)).join('')}</div>
  <h2>Companions</h2><div class="albumGrid">${pets.map(([name],i)=>tile(sprite(i),name,owned(data,i),btn('pet',data.pet===i?'Remove':'Equip',i))).join('')}</div><a class="textLink" href="#rewards">Visit rewards ›</a>`
+}
+
+export function activity(data){
+ const totals=Array.from({length:7},(_,i)=>(data.log[day(i-6)]||[]).reduce((s,q)=>s+q.xp,0))
+ const peak=Math.max(50,...totals)
+ return `<div class="weekChart" aria-label="XP earned by day">${totals.map((v,i)=>`<div class="dayBar"><span>${v} XP</span><div style="height:${Math.max(3,Math.floor(82*v/peak))}px"></div>${i===6?'Today':date(i-6).toLocaleDateString('en-US',{weekday:'short'})}</div>`).join('')}</div>`
 }

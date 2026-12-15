@@ -1,16 +1,18 @@
 import {training,world,roll,finishFocus,completion,canOpen,tiers,buildings,built,relics,gear} from './world.js'
-import {pixel,item as itemArt,hero} from './art.js'
-import {page,dice,daily} from './screens.js'
+import {pixel,item as itemArt} from './art.js'
+import {page,dice,activity} from './screens.js'
 import {pets,sprite,owned,shop,trail} from './adventure'
 import {connect} from './sync'
 import '@fontsource-variable/dm-sans/index.css'
-import '@fontsource/jersey-10/latin-400.css'
+import '@fontsource/anton/latin-400.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import {scenery,headerArt,rail,glyph,bonusId} from './hud.js'
 import './style.css'
-import {createElement,House,Map as TrailMap,ListChecks,ChartNoAxesColumn,Gift,Plus,Ellipsis,Check,X,Repeat2,CalendarDays,Settings} from 'lucide'
+import {createElement,House,Map as TrailMap,ListChecks,ChartNoAxesColumn,Gift,Plus,Ellipsis,Check,X,Settings} from 'lucide'
 import {journey,day,date,initial,stats} from './game'
 const $=s=>document.querySelector(s)
 const icon=i=>createElement(i,{'aria-hidden':'true'}).outerHTML
-const img=n=>`<img alt="" src="/${n}.png">`
+scenery()
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const dlg=$('dialog'),form=$('form'),key='questlog-v1'
 let data=JSON.parse(localStorage.getItem(key))||initial,today=day(),timer
@@ -32,29 +34,31 @@ function render(){
  const quests=data.quests.filter(q=>q.daily||q.day===today)
  const rank=['Novice','Explorer','Pathfinder','Ranger','Trailblazer','Legend'][Math.min(5,level-1)]
  $('nav').innerHTML=Object.entries(tabs).map(([name,i])=>`<a href="#${name.toLowerCase()}" ${name===tab?'aria-current="page"':''}>${icon(i)}${name}</a>`).join('')
- $('aside').innerHTML=`<a href="#progress" title="Day streak" aria-label="${streak} day streak">${img('fire')}${streak}</a><a href="#rewards" title="Coins" aria-label="${coins} coins">${img('coin')}${coins}</a><button aria-label="Game settings" data-do="settings">${icon(Settings)}</button>`
- $('section').innerHTML=`<div>Level ${level}</div><strong>${rank}</strong><div class="bar"><div style="width:${xp%200/2}%"></div></div><b>${xp%200} / 200 XP</b>${sprite(data.pet)}${data.outfit?hero(data):''}`
+ $('aside').innerHTML=`<a href="#progress" title="Day streak" aria-label="${streak} day streak">${glyph('fire')}${streak}</a><a href="#rewards" title="Coins" aria-label="${coins} coins">${glyph('coin')}${coins}</a><button aria-label="Game settings" data-do="settings">${icon(Settings)}</button>`
+ $('section').innerHTML=tab==='Quests'?headerArt(data,rank,level,xp):''
  const heading=(title,sub,add)=>`<div class="heading"><div><h1>${title}</h1><small>${sub}</small></div>${add?`<button class="primary" data-do="add">${icon(Plus)}Add ${add}</button>`:''}</div>`
  const more=(i,name)=>`<button data-do="edit" data-i="${i}" aria-label="Edit ${esc(name)}">${icon(Ellipsis)}</button>`
  let html=''
  if(tab==='Quests'){
- html=trail(data,true)+daily(data,esc)+heading('Daily quests',icon(CalendarDays)+date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' <span>·</span> '+complete.length+'/'+quests.length+' done','quest')
+ const target=bonusId(data)
+ html='<div class="worklist">'+heading('Daily quests',date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+' <span>/</span> '+complete.length+' of '+quests.length+' done','quest')
  html+=quests.map(q=>{
  const done=complete.some(c=>c.id===q.id)
- return `<div class="row ${done?'done':''}"><button role="checkbox" aria-checked="${done}" data-do="toggle" data-i="${data.quests.indexOf(q)}"><i>${done?icon(Check):''}</i>${img(q.type)}<div class="name">${esc(q.name)}<small>${q.type} <span>·</span> ${q.daily?icon(Repeat2)+' Daily':'Once'}</small></div><b>+${q.xp} XP</b></button>${more(data.quests.indexOf(q),q.name)}</div>`
+ return `<div class="row task ${done?'done':''}"><button role="checkbox" aria-checked="${done}" data-do="toggle" data-i="${data.quests.indexOf(q)}"><i>${done?icon(Check):''}</i><div class="type ${q.type}">${glyph(q.type)}</div><div class="name"><span class="questTitle">${esc(q.name)}</span><small>${glyph(q.type)}${q.type} <span>·</span> ${q.daily?'Daily':'Once'}${target===q.id?'<em title="Daily mission">'+glyph('target')+' +2 coins</em>':''}</small></div><b>+${q.xp} XP</b></button>${more(data.quests.indexOf(q),q.name)}</div>`
  }).join('')||'<p>Add your first quest to start earning XP.</p>'
+ html+='</div>'+rail(data)
  }else if(tab==='Trail'){html=trail(data,false,dice(data))
  }else if(tab==='Village'){html=page(data,screen)
  }else if(tab==='Progress'){
  html=heading('Progress',`${xp} total XP · ${streak} day streak`)
- html+='<p>Complete one quest each day to keep your streak. Every 200 XP earns a level.</p><h2>Last seven days</h2>'
+ html+=activity(data)+'<p>Complete one quest each day to keep your streak. Every 200 XP earns a level.</p><h2>Last seven days</h2>'
  for(let i=0;i>-7;i--){
  const done=data.log[day(i)]||[]
  html+=`<div class="row ${done.length?"":"empty"}"><div class="name">${i?date(i).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}):'Today'}<small>${done.map(q=>esc(q.name)).join(' · ')||'No quests completed'}</small></div><b>${done.reduce((a,q)=>a+q.xp,0)} XP</b></div>`
  }
  }else{
  html=heading('Rewards',`${coins} coins available · 10 XP earns 1 coin`,'reward')
- html+=data.rewards.map((r,i)=>`<div class="row">${img('gift')}<div class="name">${esc(r.name)}<small>${r.cost} coins</small></div><button class="primary" data-do="claim" data-i="${i}" ${coins<r.cost?'disabled':''}>${coins<r.cost?(r.cost-coins)+" more":"Redeem"}</button>${more(i,r.name)}</div>`).join('')||'<p>Add a reward to save up for.</p>'
+ html+=data.rewards.map((r,i)=>`<div class="row">${glyph('gift')}<div class="name">${esc(r.name)}<small>${r.cost} coins</small></div><button class="primary" data-do="claim" data-i="${i}" ${coins<r.cost?'disabled':''}>${coins<r.cost?(r.cost-coins)+" more":"Redeem"}</button>${more(i,r.name)}</div>`).join('')||'<p>Add a reward to save up for.</p>'
  html+=shop(data,coins)
  if(data.spent.length)html+='<h2>Redeemed</h2>'+data.spent.slice().reverse().map(r=>`<div class="row"><div class="name">${esc(r.name)}<small>${r.day}</small></div>−${r.cost} coins</div>`).join('')
  }
@@ -80,7 +84,7 @@ document.addEventListener('click',e=>{
  const {coins,level}=stats(data)
  if(action==='close')return dlg.close()
  if(day()!==today){dlg.close();render();return}
- if(action==='settings')return modal('Game settings',`<p>Your private cloud save updates across devices. If offline, keep this browser’s data until it syncs. Daily quests reset at local midnight. Finish one to keep your streak.</p><label><input type="checkbox" name="buzz" ${data.buzz?'checked':''}> Vibrate on completion where supported</label>`,'Save settings',f=>{data.buzz=f.has('buzz');save()})
+ if(action==='settings')return modal('Game settings',`<p id="syncMessage">${esc($('#sync').textContent)}</p><p>Your private cloud save updates across devices. If offline, keep this browser’s data until it syncs. Finish the daily mission marked with a yellow target to earn two extra coins. Daily quests reset at local midnight. Finish one to keep your streak.</p><label><input type="checkbox" name="buzz" ${data.buzz?'checked':''}> Vibrate on completion where supported</label>`,'Save settings',f=>{data.buzz=f.has('buzz');save()})
  if(action==='roll'){
   const n=roll(data,today)
   if(!n)return

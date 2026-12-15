@@ -6,6 +6,7 @@ export function connect(key, apply){
  const persist=()=>localStorage.setItem(stateKey,JSON.stringify(state))
  function status(text){
   label.textContent=text
+  label.toggleAttribute('data-warning',text.includes('retry')||text.includes('Choose'))
   const message=document.querySelector('#syncMessage')
   if(message)message.textContent=text
  }

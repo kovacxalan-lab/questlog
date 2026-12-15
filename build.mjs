@@ -3,7 +3,7 @@ const assets={}
 for(const file of readdirSync('web',{recursive:true,withFileTypes:true})){
  if(!file.isFile())continue
  const path=file.parentPath+'/'+file.name
- const type={html:'text/html; charset=utf-8',js:'application/javascript',css:'text/css',png:'image/png',woff:'font/woff',woff2:'font/woff2'}[file.name.split('.').pop()]
+ const type={svg:'image/svg+xml',html:'text/html; charset=utf-8',js:'application/javascript',css:'text/css',png:'image/png',woff:'font/woff',woff2:'font/woff2'}[file.name.split('.').pop()]
  if(type)assets[path.slice(3)]=[type,readFileSync(path).toString('base64')]
 }
 mkdirSync('dist/server',{recursive:true})

@@ -1,15 +1,29 @@
 import {chromium} from 'playwright-core'
+import worker from './dist/server/index.js'
 import assert from 'node:assert/strict'
 const b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']})
 const p=await b.newPage({viewport:{width:1280,height:960}})
 p.setDefaultTimeout(2200)
 p.on('pageerror',console.error)
-await p.goto('http://localhost:3000')
+// Exercise the compiled public package entirely offline with an empty database.
+await p.route('https://questlog.test/**',async route=>{
+ const url=route.request().url()
+ if(url.endsWith('/api/progress'))return route.fulfill({json:{revision:0,data:null}})
+ const response=await worker.fetch(new Request(url),{})
+ return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
+})
+await p.goto('https://questlog.test/')
+await p.evaluate(()=>document.fonts.ready)
 const click=s=>p.locator(s).first().click()
 const shot=async n=>{await p.waitForTimeout(300);await p.screenshot({path:'/tmp/'+n+'.png',fullPage:true})}
 await shot('desk')
 await p.setViewportSize({width:390,height:840})
 await shot('mob')
+await p.setViewportSize({width:320,height:740});await shot('narrow');await p.setViewportSize({width:390,height:840})
+for(const name of ['trail','village','album','focus','season','rewards','progress','quests']){
+ await p.goto('https://questlog.test/#'+name)
+ await shot('test-'+name)
+}
 await click('[data-do=add]')
 await p.fill('input[name=title]','Finish the cardiology question bank and review incorrect answers')
 await shot('edit')
@@ -32,9 +46,33 @@ await shot('settings')
 await click('form .primary')
 for(const width of [320,375,430,768,1280]){
  await p.setViewportSize({width,height:800})
- for(const a of await p.locator('nav a').all()){
- await a.click()
- assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ for(const name of ['trail','village','album','focus','season','rewards','progress','quests']){
+ await p.goto('https://questlog.test/#'+name)
+ await p.waitForTimeout(70)
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+" "+name)
  }
 }
+await p.evaluate(()=>{const state=JSON.parse(localStorage.getItem("questlog-v1")); state.log["2025-01-01"]=Array(16).fill({xp:50,name:"test"});state.rolls=Array(20).fill(5);state.chests=9;state.outfit={0:3,1:4,2:2};state.pet=1;localStorage.setItem("questlog-v1",JSON.stringify(state))})
+await p.reload();await shot("rank");await p.setViewportSize({width:375,height:820});await shot("rankm")
+const go=async name=>{await p.goto('https://questlog.test/#'+name);await p.waitForTimeout(100)}
+await go('trail')
+await click('[data-do=roll]')
+await click('[data-do=open]')
+await click('form .primary')
+await go('album')
+await click('[data-do=equip]')
+await click('[data-do=train]')
+await click('form .primary')
+await go('village')
+await click('[data-do=build]')
+await click('form .primary')
+await p.locator('.stage1').waitFor()
+await go('focus')
+await click('[data-do=start]')
+assert(await p.locator('[data-do=finish]').isDisabled())
+await click('[data-do=cancel]')
+await click('form .primary')
+await go('quests')
+await p.locator('.activeKit').waitFor()
+console.log('Eight views, five viewport widths, quest editing, rewards and game controls passed.')
 await b.close()
