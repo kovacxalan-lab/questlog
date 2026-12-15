@@ -17,5 +17,27 @@ export function stats(data){
  let xp=0,streak=0
  for(const q of Object.values(data.log).flat())xp+=q.xp
  for(let i=data.log[day()]?.length?0:-1;data.log[day(i)]?.length;i--)streak++
- return {xp,streak,coins:xp/10-data.spent.reduce((s,r)=>s+r.cost,0),level:1+Math.floor(xp/200)}
+ return {xp,streak,coins:xp/10+journey(data).bonus-data.spent.reduce((s,r)=>s+r.cost,0),level:1+Math.floor(xp/200)}
+}
+
+// Derive rewards from the completion log so a repeated tap cannot mint coins.
+export function journey(data){
+ const weeks={}
+ let steps=0,trios=0
+ const monday=stamp=>{
+  const d=new Date(stamp+'T12:00:00')
+  d.setDate(d.getDate()-(d.getDay()+6)%7)
+  return d.toLocaleDateString('sv-SE')
+ }
+ for(const [stamp,list] of Object.entries(data.log)){
+  if(!list.length)continue
+  steps+=list.length
+  if(list.length>=3)trios++
+  const week=monday(stamp)
+  weeks[week]=(weeks[week]||0)+1
+ }
+ const laps=Math.floor(steps/12),position=steps%12
+ const weekly=Object.values(weeks).filter(days=>days>=4).length
+ const bonus=trios*3+weekly*8+laps*16+Math.floor(position/3)*2
+ return {steps,laps,position,bonus,days:weeks[monday(day())]||0,today:data.log[day()]?.length||0}
 }
