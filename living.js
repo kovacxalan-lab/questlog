@@ -31,7 +31,7 @@ export function camera(){
   if(document.body.dataset.mode!=='island'||!e.target.closest('.sea,.cove'))return
   blocked=false
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
-  if(touches.size===2)p={dist:distance()||1,z:zoom}
+  if(touches.size===2){blocked=true;p={dist:distance()||1,z:zoom}}
   else p={x:e.clientX,y:e.clientY,a:panX,b:panY}
  })
  root.addEventListener('pointermove',e=>{
@@ -46,7 +46,10 @@ export function camera(){
   }else return
   blocked=true;root.setPointerCapture(e.pointerId);project()
  })
- const end=e=>{if(touches.delete(e.pointerId))p=null}
+ const end=e=>{if(touches.delete(e.pointerId)){
+  const [last]=touches.values()
+  p=last?{...last,a:panX,b:panY}:null
+ }}
  window.addEventListener('pointerup',end)
  window.addEventListener('pointercancel',end)
  root.addEventListener('click',e=>{if(blocked&&e.detail){blocked=false;e.stopPropagation()}},true)
@@ -87,9 +90,10 @@ export function breathe(d,mode){
    const moving=age>3&&age<9||age>19&&age<25
    const progress=clamp(Math.min((age-3)/6,(25-age)/6),0,1)
    const spot=zones.find(([cx])=>Math.abs(cx-x)<370)||zones[0]
-   const partner=actors.find(a=>a.id!==id&&Math.abs(a.x-x)<239)
-   const dest=partner?partner.x+(x<partner.x?-96:96):spot[0]+(x<spot[0]?14:-14)
-   const distance=(dest-x)*(.5-.5*Math.cos(Math.PI*progress))
+   const partner=actors.find(a=>a.id!==id&&Math.abs(a.x-x)<239&&Math.abs(a.y-y)<130)
+   const dest=partner?(x+partner.x)/2+(x<partner.x?-78:78):x+(x<spot[0]?46:-46)
+   const scale=el.parentNode.transform.baseVal[0].matrix.a
+   const distance=(dest-x)*(.5-.5*Math.cos(Math.PI*progress))/scale
    const sleep=!focus&&age>26
    const hop=moving?Math.abs(Math.sin(age*5))*8:0
    const meet=partner&&age>10&&age<13
@@ -106,7 +110,7 @@ export function breathe(d,mode){
 }
 export function ambience(t,muted){
  const key=muted||!t||t.remaining!=null||Date.now()>=t.end?'':t.sound
- if(key===soundKey)return
+ if(key===soundKey){if(key&&context?.state==='suspended')context.resume();return}
  clearInterval(timer)
  for(const v of voices){try{v.stop()}catch{}}
  voices=[];soundKey=key
@@ -127,7 +131,7 @@ export function ambience(t,muted){
    lfo.connect(depth).connect(gain.gain);lfo.start()
    src.connect(filter).connect(gain).connect(c.destination);src.start();voices.push(src,lfo)
   }
-  if(key==='Music'||key==='Rain'){
+  if(key==='Music'){
    let n=0
    const note=()=>{
     if(t.end<=Date.now())return ambience(null,true)

@@ -53,7 +53,7 @@ export function stats(d){
 }
 export const done=(d,q,stamp=day())=>d.log[stamp]?.some(a=>a.id===q.id)||false
 export function due(q,stamp){
- if(q.archived)return false
+ if(q.archived&&(!q.ended||stamp>=q.ended))return false
  if(!q.daily)return q.day===stamp
  if(q.day&&stamp<q.day)return false
  if(q.days?.length)return q.days.includes(new Date(stamp+'T12:00:00').getDay())
@@ -67,7 +67,7 @@ export function check(d,q,stamp=day()){
   list.splice(index,1)
  }else{
   if(!due(q,stamp))return false
-  list.push({id:q.id,name:q.name,xp:q.xp,daily:q.daily,buddy:q.buddy??11})
+  list.push({id:q.id,name:q.name,xp:q.xp,daily:q.daily,buddy:q.buddy??11,routine:q.routine||'all'})
   d.skip[stamp]=(d.skip[stamp]||[]).filter(id=>id!==q.id)
  }
  return true
@@ -98,7 +98,7 @@ export function amount(d,q,s=day()){
 }
 export function advance(d,q,delta){
  const s=day(),units=d.units[s]??={},goal=q.goal||1
- if(!due(q,s))return false
+ if(q.archived||(!done(d,q,s)&&!due(q,s)))return false
  const next=Math.max(0,Math.min(goal,amount(d,q)+delta))
  if(done(d,q)!==(next===goal)&&!check(d,q))return false
  units[q.id]=next===goal?0:next
@@ -116,7 +116,7 @@ export function streakFor(d,q){
   for(let i=0;i<=3650;i++){
    const stamp=day(-i)
    if(q.day&&stamp<q.day)break
-   if(!due(q,stamp))continue
+   if(!done(d,q,stamp)&&!due(q,stamp))continue
    if(done(d,q,stamp))n++
    else if(i)break
   }
@@ -156,7 +156,6 @@ export const challengeDays=(d,start)=>Object.keys(d.log).filter(k=>k>=start&&k<=
 export function events(d){
  const s=day(),month=s.slice(0,7),log=d.log[s]||[]
  const visitor=companions[3+ordinal(s)%3]
- const w=stats(d)
  const rows=[
  ['gift:'+s,'Daily gift',1,1,3,'A little something for showing up.'],
  ['shore:'+s,'Washed ashore',log.length,1,2,'Check in, then open the bottle on the beach.'],
@@ -166,7 +165,7 @@ export function events(d){
  ]
  for(const [id,,name,,mission,n,kind] of companions){
   if(!present(d,id))continue
-  const value=kind==='checks'?log.length:kind==='minutes'?d.sessions.filter(t=>t.day===s).reduce((a,t)=>a+t.minutes,0):log.filter(t=>d.quests.some(q=>q.id===t.id&&q.routine===kind)).length
+  const value=kind==='checks'?log.length:kind==='minutes'?d.sessions.filter(t=>t.day===s).reduce((a,t)=>a+t.minutes,0):log.filter(t=>(t.routine??d.quests.find(q=>q.id===t.id)?.routine)===kind).length
   rows.push(['friend:'+id+':'+s,(d.names?.[id]||name)+'’s request',value,n,2,mission+' today.'])
  }
  if(d.plan)rows.push(['plan:'+d.plan.id,d.plan.name,challengeDays(d,d.plan.start),d.plan.days,12,'Complete a habit on this many separate days.'])
@@ -177,4 +176,4 @@ export function claimEvent(d,i){
  return row&&row[2]>=row[3]&&claim(d,row[0],row[4])?row[4]:0
 }
 export const residentXP=(d,id)=>id===11?stats(d).xp:Object.values(d.log).flat().filter(q=>q.buddy===id).reduce((a,q)=>a+q.xp,0)
-export const bonds=(d,id)=>Object.values(d.log).filter(list=>list.some(q=>q.buddy===id)&&list.some(q=>(q.buddy??11)!==id)).length
+export const bonds=(d,id)=>Object.values(d.log).filter(list=>list.some(q=>(q.buddy??11)===id)&&list.some(q=>(q.buddy??11)!==id)).length

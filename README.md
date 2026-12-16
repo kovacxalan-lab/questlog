@@ -22,4 +22,10 @@ The island name opens the map. Bridges cost 15 and 30 bananas. Drag or pinch to 
 
 Set a quantity, unit and weekly target in the habit editor. Swipe right to finish or left to skip. Tap the calendar for the past five weeks. Weather is simulated locally. Audio depends on browser support and device settings.
 
+## Daily use
+
+Use the calendar on a habit to inspect individual dates. Other scheduled habits lists routines that are off today. The timer continues away from Focus. Return to Finish to collect credit. Duration presets only select the length. The Rain, Waves and Music soundtracks are separate.
+
+An incoming cloud revision waits while a dialog, island edit, shore trip, focus setup or unfinished quick task is open. If both devices save changes, resolve the conflict using Choose a save. Avoid simultaneous editing in two tabs on the same device.
+
 The public copy uses a placeholder project ID. Configure your own private Site before deploying.

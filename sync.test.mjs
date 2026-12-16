@@ -96,3 +96,35 @@ test('partial progress, weekly target, undo and discovery use the same check-in'
  assert.equal(discover(d,q,()=>.1),undefined)
  assert.equal(stats(d).count,1)
 })
+
+import {events,bonds} from './game.js'
+test('a later routine change does not rewrite a completed request',()=>{
+ const d=fresh(),q=d.quests[0]
+ d.found[14]=day()
+ q.routine='morning'
+ check(d,q)
+ q.routine='evening'
+ const i=events(d).findIndex(([key])=>key.startsWith('friend:14:'))
+ assert.equal(claimEvent(d,i),2)
+ assert.equal(claimEvent(d,i),0)
+})
+test('rescheduling a completed habit still permits undo, without making it due again',()=>{
+ const d=fresh(),q=d.quests[0]
+ advance(d,q,1)
+ q.days=[(new Date().getDay()+1)%7]
+ assert(advance(d,q,-1))
+ assert(!advance(d,q,1))
+ assert.equal(stats(d).count,0)
+})
+test('a shared day is counted once for each friend including older saves',()=>{
+ const d=fresh()
+ d.log[day()]=[{id:1,xp:10},{id:2,xp:10,buddy:12},{id:3,xp:10,buddy:12}]
+ assert.equal(bonds(d,11),1)
+ assert.equal(bonds(d,12),1)
+ assert.equal(bonds(d,13),0)
+})
+test('ending a habit retains previous scheduled dates',()=>{
+ const q={daily:true,archived:true,ended:'2026-03-17'}
+ assert(due(q,'2026-03-16'))
+ assert(!due(q,'2026-03-17'))
+})

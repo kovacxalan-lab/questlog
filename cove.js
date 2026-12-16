@@ -123,7 +123,11 @@ const layers=repeat(18,i=>{
  const a=i*2.399,x=400+Math.cos(a)*351,y=435+Math.sin(a)*195
  return g(x,y,.6+i%3*.13,i%4?oval(0,0,7+i%4*3,3,'#dafbfa99'):rockpool)
 })
-const grid=repeat(15,i=>shape('M'+(60+i*49)+' 270l-660 330M'+(60+i*49)+' 270l660 330','none','#48582745',2))
+// The editor snaps to the intersections of the same 72 by 36 diamonds.
+const grid=repeat(21,i=>{
+ const x=400+72*(i-10)
+ return shape('M'+(x+420)+' 225l-840 420M'+(x-420)+' 225l840 420','none','#48582755',2)
+})
 const shadow=shape('M0 0L86-42L182-18L94 18Z','#423f242b','none')
 const shellLine=repeat(12,i=>g(175+i*40,440+Math.sin(i*.44)*95,.38+i%3*.08,i%4?grass:shell))
 const desk=shape('M-65 13V-22H65V13','none',wood,9)+shape('M-75-22L-59-38H59L75-22V-13H-75Z','#b46d40')+g(3,-14,1,props.Study)
@@ -166,6 +170,6 @@ export function map(items,editing=false,selected=-1,options={}){
  </g></g>
  ${action?'<rect x="'+(-w*s*.28)+'" y="'+(-h*s*.71)+'" width="'+(w*s*.56)+'" height="'+(h*s*.71)+'" fill="transparent"/>':''}</g>`
  }).join('')}
- ${!editing&&!focus&&shine?`<g role="button" class="bottle" tabindex="0" data-do="bottle" aria-label="Beach treasure" transform="translate(525 585)"><circle cy="-27" r="52" fill="url(#warm)"/>${bottle}</g>`:''}
+ ${!editing&&!focus&&shine?`<g role="button" class="bottle" tabindex="0" data-do="bottle" aria-label="Beach treasure" transform="translate(525 585)"><circle cy="-27" r="43" fill="url(#warm)"/>${bottle}</g>`:''}
  </svg>`
 }

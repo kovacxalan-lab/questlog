@@ -23,3 +23,21 @@ The island is the main screen. The UI follows the control placement shown in the
 | Habit history | A full graph on every card obscured the next habit. The calendar opens a 35-day view and the relevant daily or weekly streak. |
 | Building tools | An immediate charge for a copy would make Undo confusing. Copies stay in the draft and show a total before payment. |
 | Lighting | Two switches allowed an ambiguous combination. A single menu now selects local time, day or night. |
+
+## Version 10 polish review
+
+| Screen | What interfered with use and what changed |
+| --- | --- |
+| Island | The focus shortcut always said Resume. It now shows the countdown while running, Resume when paused and Finish when ready. |
+| Tasks | Checking a step moved the list and completing the parent could leave open steps. The list keeps its position and asks before finishing remaining steps. |
+| Check-in | The floating plus covered the last action. Add habit now sits beside the balance, with smaller controls on narrow phones. Off-day schedules remain accessible. |
+| Habit editor | A long stack of settings and a floating Save button obscured the schedule. The target and weekly schedule come first, with optional settings in one expandable section. |
+| History | Anonymous heatmap squares relied on desktop hover. Dated cells now reveal details on tap or keyboard activation. |
+| Focus | The campsite could hide the resident, duration buttons could submit the form and pausing replayed the entrance. The study scene is framed separately, presets show the estimated reward and the timer updates in place. |
+| Shop | Tabs shrank into each other and jumped back to the first category. Each label keeps its width, the active tab stays visible and discounted prices have a distinct background. |
+| Island editor | The visual grid missed the snap points. Both use the same diamonds. Dragging updates the selected object, and an unsaved copy can be removed without charge. |
+| Map | Zoom buttons competed for width and destinations lacked a location cue. The controls share the available space and the current island is marked Here. |
+| Events | Identical cards and small reward labels obscured available actions. Dividers separate requests and earned rewards have a distinct Claim button. |
+| Shore | A trip had no obvious exit. The close button leaves before collection and retains the daily opportunity. |
+| Profile and wardrobe | Portraits ignored equipped outfits. The collection now reflects saved hats and scarves. |
+| Settings and journal | Long entries could scroll the close control out of reach. Dialog headings stay visible and incoming cloud updates wait while a dialog is open. |

@@ -20,7 +20,8 @@ export function inventory(d){
 let config={},draft,selected=-1,history=[],drag
 export function resetEditor(){draft=null;selected=-1;drag=null;history=[]}
 const remember=()=>{history.push(structuredClone(draft));if(history.length>40)history.shift()}
-const fees=()=>draft.filter(a=>a[8]).reduce((sum,a)=>sum+stock[a[0]][1],0)
+const priceFor=id=>Math.max(1,stock[id][1]-(schedule().includes(id)?2:0))
+const fees=()=>draft.filter(a=>a[8]).reduce((sum,a)=>sum+priceFor(a[0]),0)
 const world=()=>map(draft,true,selected,config)
 export function status(d){
  const {level,streak,coins,xp}=stats(d)
@@ -30,10 +31,16 @@ export function status(d){
 }
 export function home(data,mode){
  const editing=mode==='edit'
- if(editing&&!draft){draft=inventory(data);selected=-1;history=[]}
+ if(editing&&!draft){travel(area());draft=inventory(data);selected=-1;history=[]}
  if(!editing)resetEditor()
  config={activity:Date.now()-data.lastActivity?.at<60000?data.lastActivity:null,lands:data.lands,wear:data.wear,focus:mode==='focus'&&!!data.timer,shine:data.log[day()]?.length&&!('shore:'+day() in data.claims),balance:stats(data).coins}
- const scene=editing?world():map(inventory(data),false,-1,config)
+ const items=mode==='focus'?starter():inventory(data)
+ if(mode==='focus'){
+  config.lands=0;config.shine=false;config.activity=null
+  items.find(a=>a[0]===11)[1]=395
+  items.find(a=>a[0]===2)[1]=575
+ }
+ const scene=editing?world():map(items,false,-1,config)
  if(editing)return editor(scene)
  return sea()+scene+sceneIcons(data,mode)+`<div class="top">${status(data)}
  <a href="#tasks" class="quick">${ico(ListChecks)}${data.quests.some(q=>!q.daily&&!q.archived&&q.day===day())?'Tasks':'Add tasks'}${ico(ChevronDown)}</a></div>
@@ -41,7 +48,7 @@ export function home(data,mode){
  <a href="#events" class="presents" aria-label="Island events">${ico(Gift)}${('gift:'+day()) in data.claims?'':'<i></i>'}</a>
  <div class="dock">${link(Pencil,'Edit island','edit')}
  <div><a class="checkin" href="#habits">${ico(Check)}Check-in</a>
- <a class="focusButton" href="#focus">${data.timer?'Resume':'Focus'}</a></div>
+ <a class="focusButton" href="#focus">${data.timer?(data.timer.remaining!=null?'Resume':data.timer.end<=Date.now()?'Finish':'Timer'):'Focus'}</a></div>
  ${link(ShoppingCart,'Island shop','shop')}</div>`
 }
 function editor(scene){
@@ -54,7 +61,7 @@ function editor(scene){
  <button data-do="flip" ${picked?'':'disabled'}>${ico(FlipHorizontal)}Flip</button>
  <button data-do="rotate" ${picked?'':'disabled'}>${ico(RotateCw)}Turn</button>
  <button data-do="duplicate" ${!picked||!stock[picked[0]][1]?'disabled':''}>${ico(Copy)}Copy</button>
- <button data-do="store" ${!picked||picked[0]===11?'disabled':''}>${ico(Archive)}Store</button>
+ <button data-do="store" ${!picked||picked[0]===11?'disabled':''}>${ico(Archive)}${picked?.[8]?'Remove':'Store'}</button>
  </div></div>`
 }
 export const categories=['All','Plants','Camp','Animals','Storage','Buildings','Weekly']
@@ -67,8 +74,8 @@ export function catalog(data,category){
  const choices=stock.map(([name,cost],i)=>{
   const cat=group[i]??(i<=20?5:plants.includes(i)?1:2)
   if(!cost||(category===6?!weekly.includes(i):category&&cat!==category))return ''
-  const price=weekly.includes(i)?Math.max(1,cost-2):cost
-  return `<button data-do="buy" data-i="${i}">${drawing(i)}${name}<b>${fruit}${price}${weekly.includes(i)?' · Sale':''}</b></button>`
+  const price=priceFor(i)
+  return `<button data-do="buy" data-i="${i}">${drawing(i)}${name}<b class="${weekly.includes(i)?'sale':''}">${fruit}${price}${weekly.includes(i)?' · Sale':''}</b></button>`
  }).join('')
  return `<div class="panel dark shop"><div class="head"><span>${fruit} ${coins}</span><h2>Shop</h2>${link(X,'Close','island')}</div>
  <div class="categories">${categories.map((name,i)=>`<button data-do="category" aria-pressed="${category===i}" data-i="${i}">${name}</button>`).join('')}</div>
@@ -77,16 +84,14 @@ export function catalog(data,category){
 // Pick the least crowded spot, keeping purchased objects in reach even on small screens.
 function place(data,id,index,tint=0){
  const items=inventory(data)
- if(index!=null){
-  items[index][5]=false
-  data.cove=items
-  return
- }
  const choices=[[595,457],[231,475],[403,360],[416,525],[147,409],[534,465],[309,395],[398,449],[278,523],[629,400]]
  const distance=([x,y])=>Math.min(...items.filter(a=>!a[5]).map(a=>Math.hypot(x-a[1],y-a[2])))
  for(const a of choices)a[0]+=zones[area()][0]-400
  const [x,y]=choices.sort((a,b)=>distance(b)-distance(a))[0]
- items[items.length]=[id,x,y,(id===0||id===1) ? .7 : 1,false,false,tint]
+ if(index!=null){
+  items[index][5]=false;items[index][1]=x;items[index][2]=y
+ }else items.push([id,x,y,(id===0||id===1) ? .7 : 1,false,false,tint])
+ travel(area())
  data.cove=items
 }
 function refresh(){document.querySelector('#island').innerHTML=editor(world());project()}
@@ -109,7 +114,10 @@ export function bindIsland(){
   const obj=e.target.closest('.prop')
   if(!obj&&selected===-1)return
   const [x,y]=position(e)
-  if(obj)selected=Number(obj.dataset.i)
+  if(obj){
+   selected=Number(obj.dataset.i)
+   if(Math.abs(draft[selected][1]-zones[area()][0])>400){selected=-1;return}
+  }
   const item=draft[selected]
   drag={id:e.pointerId,x,y,dx:obj?item[1]-x:0,dy:obj?item[2]-y:0,blank:!obj}
   root.setPointerCapture(e.pointerId)
@@ -117,18 +125,24 @@ export function bindIsland(){
  root.onpointermove=e=>{
   if(!drag||drag.id!==e.pointerId)return
   const [x,y]=position(e)
-  if(!drag.changed&&Math.hypot(x-drag.x,y-drag.y)<6)return
+  if(!drag.changed&&Math.hypot(x-drag.x,y-drag.y)<8)return
   if(!drag.changed)remember()
   drag.changed=true
   move(x+drag.dx,y+drag.dy)
-  root.querySelector('.cove').outerHTML=world();project()
+  const el=root.querySelector('.prop[data-i="'+selected+'"]')
+  el.setAttribute('transform','translate('+draft[selected][1]+' '+draft[selected][2]+')')
+  el.classList.add('picked')
  }
  root.onpointerup=e=>{
   if(!drag||drag.id!==e.pointerId)return
   if(drag.blank&&!drag.changed){remember();move(...position(e))}
   drag=null;refresh()
  }
- root.onpointercancel=()=>{drag=null}
+ root.onpointercancel=()=>{
+  if(drag?.changed)draft=history.pop()
+  if(drag)refresh()
+  drag=null
+ }
  root.onkeydown=e=>{
   const obj=e.target.closest('.prop')
   if(!obj)return
@@ -136,7 +150,7 @@ export function bindIsland(){
   if(!draft||!e.key.startsWith('Arrow'))return
   e.preventDefault();selected=Number(obj.dataset.i);remember()
   const [,x,y]=draft[selected]
-  move(x+({ArrowLeft:-10,ArrowRight:10}[e.key]||0),y+({ArrowUp:-10,ArrowDown:10}[e.key]||0))
+  move(x+({ArrowLeft:-72,ArrowRight:72}[e.key]||0),y+({ArrowUp:-36,ArrowDown:36}[e.key]||0))
   refresh();root.querySelector('.picked').focus()
  }
 }
@@ -154,10 +168,11 @@ export function islandAction(action,i,data,modal,save,esc){
   })
  }
  if(action==='buy'){
-  const [name,base]=stock[i],{coins}=stats(data)
-  const cost=schedule().includes(i)?Math.max(1,base-2):base
+  const [name]=stock[i],{coins}=stats(data)
+  const cost=priceFor(i)
+  const use={17:'Start a 25-minute study session.',18:'Start a five-minute movement break.',19:'Harvest three bananas after a daily check-in.',20:'Go fishing for the daily catch.',21:'Open your island map.'}[i]
   const options=variants[i]&&coins>=cost?`<label>Style<select name="tint">${variants[i].map((v,n)=>'<option value="'+n+'">'+v+'</option>').join('')}</select></label>`:''
-  modal(name,`<div class="sample">${drawing(i)}</div>${options}<p>${coins>=cost?'Spend '+cost+' bananas? You’ll have '+(coins-cost)+' left.':'Earn '+(cost-coins)+' more bananas to add this to your island.'}</p>`,coins>=cost?'Buy and place':'Back to shop',f=>{
+  modal(name,`<div class="sample">${drawing(i)}</div>${use?'<p>'+use+'</p>':''}${options}<p>${coins>=cost?'Spend '+cost+' bananas? You’ll have '+(coins-cost)+' left.':'Earn '+(cost-coins)+' more bananas to add this to your island.'}</p>`,coins>=cost?'Buy and place':'Back to shop',f=>{
    if(stats(data).coins<cost)return document.querySelector('dialog').close()
    data.spent.push({name,cost,day:day(),decoration:i})
    place(data,i,undefined,Number(f.get('tint')));save(name+' added');visit('island')
@@ -168,12 +183,16 @@ export function islandAction(action,i,data,modal,save,esc){
  }
  if(action==='restore'){place(data,inventory(data)[i][0],i);save('Placed on island');visit('island');return}
  if(!draft)return
- if(action==='move')selected=i
+ if(action==='move'){
+  selected=i
+  const n=zones.findIndex(([cx])=>Math.abs(draft[i][1]-cx)<400)
+  if(n>=0&&n!==area())travel(n)
+ }
  if(action==='nextZone'){travel((area()+1)%(data.lands+1));selected=-1}
  if(action==='keep'){
   const commit=()=>{
    for(const a of draft)if(a[8]){
-    const [name,cost]=stock[a[0]]
+    const [name]=stock[a[0]],cost=priceFor(a[0])
     data.spent.push({name,cost,day:day(),decoration:a[0]});a.length=8
    }
    data.cove=draft;save('Island saved');visit('island')
@@ -186,7 +205,7 @@ export function islandAction(action,i,data,modal,save,esc){
   a[7]=({0:12,12:-12,'-12':0})[a[7]||0]
  }
  if(action==='duplicate'&&selected!==-1){
-  const copy=[...draft[selected]],price=stock[copy[0]][1]
+  const copy=[...draft[selected]],price=stock[copy[0]][1]?priceFor(copy[0]):0
   if(!price)return
   if(fees()+price>stats(data).coins)return modal('More bananas needed','<p>A copy costs '+price+' bananas.</p>','Close',()=>document.querySelector('dialog').close())
   remember();copy[8]=true;draft.push(copy);selected=draft.length-1;move(copy[1]+72,copy[2]+36)
@@ -197,7 +216,12 @@ export function islandAction(action,i,data,modal,save,esc){
   a[3]=a[3]>=1.2 ? .65:Math.min(1.25,a[3]+.25)
  }
  if(action==='undo'&&history.length){draft=history.pop();selected=-1}
- if(action==='store'&&selected!==-1&&draft[selected][0]!==11){remember();draft[selected][5]=true;selected=-1}
+ if(action==='store'&&selected!==-1&&draft[selected][0]!==11){
+  remember()
+  if(draft[selected][8])draft.splice(selected,1)
+  else draft[selected][5]=true
+  selected=-1
+ }
  if(action==='flip'&&selected!==-1){remember();draft[selected][4]=!draft[selected][4]}
  refresh()
 }
