@@ -35,9 +35,21 @@ export const stock=[
  ['Coconut palm',4,palm,320,350],['Canvas tent',12,tent,334,220],['Campfire',5,fire,135,150],['Flower patch',2,bush,122,85],['Lantern',5,lamp,132,165],['Tree stump',3,stool,118,92],['Duckling',8,duck,109,96],['Camp flag',6,flag,174,176],['Lily pond',10,pond,194,120],['Ginger cat',15,cat,126,126],['Pebbles',1,pebble,64,52],['Mango',0,capy,170,235],['Puffin',0,puffin,128,141],['Turtle',0,turtle,152,100]
 ]
 export const starter=()=>[[0,252,348,1],[1,528,387,.86],[11,329,490,1],[2,474,506,.96],[3,186,427,.85],[3,643,425,.79],[10,588,502,1]]
-export function drawing(i){
+const props={
+ Study:shape('M-51-53L0-44L49-53L46-9L0-1L-48-9Z','#387bc7')+shape('M-46-56Q-23-61 0-48Q25-61 46-56V-17Q19-19 0-9Q-19-19-46-17Z',cream)+shape('M0-48V-9M9-38L32-43M9-28L32-33M-9-38L-32-43','none',ink,3),
+ Work:shape('M-47-51H47L41-8H-41Z','#90b7ce')+shape('M-50-8H51V0H-50Z','#527995')+oval(0,-29,7,7,cream),
+ Health:shape('M-66-36H66','none',ink,13)+[-1,1].map(s=>g(53*s,-36,1,shape('M-8-20H8V20H-8Z','#586b89')+oval(0,0,4,5,cream))).join(''),
+ Personal:shape('M-18-32H19L15-1H-14Z','#df8040')+g(0,-35,.72,bush)
+}
+export const variants={0:['Tropical','Autumn'],1:['Honey','Ocean','Rose'],3:['Daisy','Pink'],4:['Sunset','Ocean'],7:['Coral','Ocean','Mint'],9:['Ginger','Silver']}
+function paint(id,art,variant){
+ if(!variant)return art
+ const pairs={0:[['#5cb84c','#df8b38'],['#228457','#b94d2f'],['#bddd55','#ffd866']],1:[['#ffad31',variant===1?'#52bfe3':'#ef85a4'],['#ffdf7b',cream],['#ffdc7f',cream]],3:[[cream,'#ffb4be']],4:[['#f45139','#32a8c0']],7:[['#ff6343',variant===1?'#59a9fa':'#39c892']],9:[['#ffa54d','#a0abb8'],['#eb9343','#737e90'],['#ef984b','#818993']]}
+ return (pairs[id]||[]).reduce((s,[from,to])=>s.replaceAll(from,to),art)
+}
+export function drawing(i,type,variant){
  const [,,art,w,h]=stock[i]
- return `<svg viewBox="${-w/2} ${-h+23} ${w} ${h}" aria-hidden="true">${art}</svg>`
+ return `<svg viewBox="${-w/2} ${-h+23} ${w} ${h}" aria-hidden="true">${paint(i,art,variant)}${i===11?props[type]||"":""}</svg>`
 }
 export const portrait=`<svg viewBox="-61 -118 122 141" aria-hidden="true">${capyHead}</svg>`
 const beach='M119 358Q134 309 236 300Q325 244 409 270Q489 251 554 304Q668 307 694 377Q768 425 705 487Q710 536 598 550Q553 607 452 588Q343 636 255 577Q137 578 126 518Q44 495 92 430Q56 387 119 358Z'
@@ -49,28 +61,26 @@ const land=repeat(4,i=>`<g transform="${transform([1.197,1.115,1.069,1.038][i])}
   const a=i*2.4,r=.78+.17*Math.sin(i*539)
   return oval(400+Math.cos(a)*312*r,437+Math.sin(a)*163*r,2+i%5,1+i%3,'#aa71244a')
  })+g(208,520,.87,shell,-18)+g(548,547,.83,shell,33)+g(370,570,1.15,shape('M0-23L6-8 23-8 11 4 14 18 0 11-15 18-10 4-23-7-7-8Z','#ff8154','#ca5538',3),21)+g(138,426,.72,pebble)+g(154,438,.45,pebble)+g(595,473,.6,grass)+g(269,457,.45,grass)+g(393,395,.66,grass)+g(556,486,.56,daisy)+g(235,472,.74,daisy)
-const cloud=shape('M0 0Q4-20 33-21Q35-56 78-49Q121-122 169-48Q214-57 234-16Q282-14 283 0Z','#fffde8','none')
-const bird=shape('M-16-5Q-5-6 0 2Q6-7 17-6','none','#2f5964',3)
-const isle=shape('M0 0Q47-19 71-8Q133-74 176-23Q235-13 256 0Z','#55b99e','none')+shape('M0 0H266L218 6H2Z','#ffedb4','none')+g(81,-6,.245,palm)+g(177,-10,.18,palm)
 export function sea(){
- return `<div class="sea" aria-hidden="true"><div class="horizonSky"><svg viewBox="0 0 800 260" preserveAspectRatio="xMidYMax slice">
- ${oval(543,199,60,60,'#ffed97')+g(-27,196,.92,cloud)+g(565,176,.65,cloud)+g(200,150,.36,cloud)+g(443,170,.95,bird)+g(403,148,.59,bird)+g(472,139,.55,bird)+g(-6,245,.74,isle)+g(645,242,.85,isle)}
- </svg></div>
- <svg class="ripples" width="100%" height="100%"><defs><pattern id="surf" width="450" height="270" patternUnits="userSpaceOnUse">${repeat(34,i=>{
+ return `<div class="sea" aria-hidden="true"><svg class="ripples"><defs>
+ <pattern id="grid" width="82" height="44" patternUnits="userSpaceOnUse"><path d="M0 22L41 0L82 22L41 44Z" fill="none" stroke="#062e5b" stroke-opacity=".16" stroke-width="1"/></pattern>
+ <pattern id="surf" width="450" height="270" patternUnits="userSpaceOnUse">${repeat(24,i=>{
  const x=i*149%440,y=i*i*57%260
  return g(x,y,.4+i%6*.13,i%7?shape('M0 0q7 4 15 0t16 0','none','#cbffff',2.8):shape('M0-8Q0 0 7 0Q0 0 0 8Q0 0-7 0Q0 0 0-8','#fcffde','none'))
- })}</pattern></defs><rect width="100%" height="100%" fill="url(#surf)"/></svg></div>`
+ })}</pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/><rect width="100%" height="100%" opacity=".32" fill="url(#surf)"/></svg></div>`
 }
 export function map(items,editing=false,selected=-1){
  return `<svg class="cove" viewBox="0 0 800 720" aria-label="Mango’s island" stroke-linecap="round" stroke-linejoin="round">
- ${land}
- ${items.map(([id,x,y,s,flip,stored],i)=>({id,x,y,s,flip,stored,i})).sort((a,b)=>a.y-b.y).map(({id,x,y,s,flip,stored,i})=>{
+ <defs><radialGradient id="warm"><stop stop-color="#fff68a" stop-opacity=".85"/><stop offset="1" stop-color="#ffac32" stop-opacity="0"/></radialGradient></defs>
+ <g class="ground">${land}</g>
+ ${items.map(([id,x,y,s,flip,stored,tint],i)=>({id,x,y,s,flip,stored,tint,i})).sort((a,b)=>a.y-b.y).map(({id,x,y,s,flip,stored,tint,i})=>{
  if(stored)return ''
  const [name,,art,w,h]=stock[id]
  const action=editing?'move':id===11?'profile':id===2?'journal':id===1?'rest':''
- return `<g transform="translate(${x} ${y})" ${action?`role="button" aria-label="${editing?'Move '+name:id===2?'Campfire journal':id===1?'Focus in tent':'Mango’s progress'}" tabindex="0" data-do="${action}" data-i="${i}"`:''} class="prop ${i===selected?'picked':''}">
+ return `<g transform="translate(${x} ${y})" ${action?`role="button" aria-label="${editing?'Move '+name:id===2?'Campfire journal':id===1?'Focus in tent':'Mango’s progress'}" tabindex="0" data-do="${action}" data-i="${i}"`:''} class="prop object${id} ${i===selected?'picked':''}">
  ${i===selected?oval(0,0,62,18,'#fffd96','#fff',6):''}
- <g transform="scale(${flip?-s:s} ${s})">${art}</g>
+ ${[2,4].includes(id)?'<circle class="warm" r="152" cy="-35" fill="url(#warm)" pointer-events="none"/>':''}
+ <g transform="scale(${flip?-s:s} ${s})">${paint(id,art,tint)}</g>
  ${action?'<rect x="'+(-w*s*.28)+'" y="'+(-h*s*.71)+'" width="'+(w*s*.56)+'" height="'+(h*s*.71)+'" fill="transparent"/>':''}</g>`
  }).join('')}
  </svg>`
