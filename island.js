@@ -1,25 +1,27 @@
+import {area,project,travel,schedule,sceneIcons} from './living.js'
+import {zones,places} from './cove.js'
+import {unlocks,market} from './game.js'
 import {map,sea,stock,starter,drawing,variants} from './cove'
 import {day,stats} from './game'
-import {createElement,Settings,ShoppingCart,Pencil,Undo2,FlipHorizontal,Archive,Flame,Volume2,VolumeX,Plus,X,ChevronDown,ChevronLeft,ChevronRight,Check,Ellipsis,Trash2,ArrowUp,Pause,Play,Expand,NotebookPen,Timer,ListChecks,Search,CalendarDays,SkipForward,Sun,Moon} from 'lucide'
-const icons={Settings,ShoppingCart,Pencil,Undo2,FlipHorizontal,Archive,Flame,Volume2,VolumeX,Plus,X,ChevronDown,ChevronLeft,ChevronRight,Check,Ellipsis,Trash2,ArrowUp,Pause,Play,Expand,NotebookPen,Timer,ListChecks,Search,CalendarDays,SkipForward,Sun,Moon}
+import {createElement,Gift,Compass,Copy,RotateCw,Settings,ShoppingCart,Pencil,Undo2,FlipHorizontal,Archive,Flame,Volume2,VolumeX,Plus,X,ChevronDown,ChevronLeft,ChevronRight,Check,Ellipsis,Trash2,ArrowUp,Pause,Play,Expand,NotebookPen,Timer,ListChecks,Search,CalendarDays,SkipForward,Sun,Moon} from 'lucide'
+const icons={Gift,Compass,Copy,RotateCw,Settings,ShoppingCart,Pencil,Undo2,FlipHorizontal,Archive,Flame,Volume2,VolumeX,Plus,X,ChevronDown,ChevronLeft,ChevronRight,Check,Ellipsis,Trash2,ArrowUp,Pause,Play,Expand,NotebookPen,Timer,ListChecks,Search,CalendarDays,SkipForward,Sun,Moon}
 export const ico=i=>createElement(typeof i==='string'?icons[i]:i,{'aria-hidden':'true','stroke-width':2.35}).outerHTML
 const round=(i,name,action)=>`<button class="bubble" title="${name}" aria-label="${name}" data-do="${action}">${ico(i)}</button>`
 const link=(i,name,href)=>`<a class="bubble" aria-label="${name}" title="${name}" href="#${href}">${ico(i)}</a>`
 export const fruit='<svg class="fruit" viewBox="0 0 32 32" aria-hidden="true"><path d="M22 4l4 2-1 5Q25 30 4 26L2 22Q20 21 22 4" fill="#ffcc25" stroke="#734116" stroke-width="2"/><path d="M7 23Q20 22 23 10" stroke="#fff195" stroke-width="3" fill="none"/><path d="M21 5l1-4 5 2-2 4M2 21l3 2-1 4-3-2" fill="#6c3e1f"/></svg>'
-export function visitors(d){
- const w=stats(d)
- return [[12,w.count,3,'check-ins',231,481],[13,w.minutes,25,'focus minutes',547,528]]
-}
+export const visitors=unlocks
 export function inventory(d){
  const items=structuredClone(d.cove||starter()),guests=visitors(d)
  for(const [id,n,target,,x,y] of guests){
   if(n>=target&&!items.some(a=>a[0]===id))items.push([id,x,y,.9])
  }
- return items.filter(a=>a[0]<12||guests.some(([id,n,t])=>a[0]===id&&n>=t))
+ return items.filter(a=>a[0]<12||a[0]>16||guests.some(([id,n,t])=>a[0]===id&&n>=t))
 }
-let draft,selected=-1,history=[],drag
+let config={},draft,selected=-1,history=[],drag
 export function resetEditor(){draft=null;selected=-1;drag=null;history=[]}
-const remember=()=>history.push(structuredClone(draft))
+const remember=()=>{history.push(structuredClone(draft));if(history.length>40)history.shift()}
+const fees=()=>draft.filter(a=>a[8]).reduce((sum,a)=>sum+stock[a[0]][1],0)
+const world=()=>map(draft,true,selected,config)
 export function status(d){
  const {level,streak,coins,xp}=stats(d)
  return `<a href="#profile" class="meter" aria-label="Profile, level ${level}, ${streak} day streak, ${coins} bananas">
@@ -30,11 +32,13 @@ export function home(data,mode){
  const editing=mode==='edit'
  if(editing&&!draft){draft=inventory(data);selected=-1;history=[]}
  if(!editing)resetEditor()
- const scene=map(editing?draft:inventory(data),editing,editing?selected:-1)
+ config={activity:Date.now()-data.lastActivity?.at<60000?data.lastActivity:null,lands:data.lands,wear:data.wear,focus:mode==='focus'&&!!data.timer,shine:data.log[day()]?.length&&!('shore:'+day() in data.claims),balance:stats(data).coins}
+ const scene=editing?world():map(inventory(data),false,-1,config)
  if(editing)return editor(scene)
- return sea()+scene+`<div class="top">${status(data)}
+ return sea()+scene+sceneIcons(data,mode)+`<div class="top">${status(data)}
  <a href="#tasks" class="quick">${ico(ListChecks)}${data.quests.some(q=>!q.daily&&!q.archived&&q.day===day())?'Tasks':'Add tasks'}${ico(ChevronDown)}</a></div>
  <div class="side">${round(Settings,'Settings','settings')}${round(data.mute?VolumeX:Volume2,data.mute?'Turn sound on':'Mute sound','sound')}</div>
+ <a href="#events" class="presents" aria-label="Island events">${ico(Gift)}${('gift:'+day()) in data.claims?'':'<i></i>'}</a>
  <div class="dock">${link(Pencil,'Edit island','edit')}
  <div><a class="checkin" href="#habits">${ico(Check)}Check-in</a>
  <a class="focusButton" href="#focus">${data.timer?'Resume':'Focus'}</a></div>
@@ -42,20 +46,30 @@ export function home(data,mode){
 }
 function editor(scene){
  const picked=draft?.[selected]
- return sea()+scene+`<div class="editTop"><a href="#island">Cancel</a><b>Edit island</b><button data-do="keep">Done</button></div>
+ return sea()+scene+`<div class="editTop"><a href="#island">Cancel</a><b>Edit island</b><button data-do="keep">Done${fees()?' · '+fees():''}</button></div>
+ ${config.lands?`<button class="editZone" data-do="nextZone">${places[area()]} · Switch</button>`:''}
  <div class="toolbox"><b>${picked?stock[picked[0]][0]+' · Tap a spot or drag':'Tap or drag an item to move it'}</b><div>
  <button data-do="undo" ${history.length?'':'disabled'}>${ico(Undo2)}Undo</button>
  <button data-do="size" ${picked?'':'disabled'}>${ico(Expand)}Size</button>
  <button data-do="flip" ${picked?'':'disabled'}>${ico(FlipHorizontal)}Flip</button>
+ <button data-do="rotate" ${picked?'':'disabled'}>${ico(RotateCw)}Turn</button>
+ <button data-do="duplicate" ${!picked||!stock[picked[0]][1]?'disabled':''}>${ico(Copy)}Copy</button>
  <button data-do="store" ${!picked||picked[0]===11?'disabled':''}>${ico(Archive)}Store</button>
  </div></div>`
 }
-export const categories=['All','Plants','Camp','Animals','Storage']
+export const categories=['All','Plants','Camp','Animals','Storage','Buildings','Weekly']
 export function catalog(data,category){
  const {coins}=stats(data)
  const stored=inventory(data).map(([id,,,,,away,tint],i)=>away?`<button data-do="restore" data-i="${i}">${drawing(id,null,tint)}${stock[id][0]}<b>Place</b></button>`:'').join('')
  const group=[1,2,2,1,2,2,3,2,1,3,1]
- const choices=stock.slice(0,11).map(([name,cost],i)=>!category||group[i]===category?`<button data-do="buy" data-i="${i}">${drawing(i)}${name}<b>${fruit}${cost}</b></button>`:'').join('')
+ const plants=[22,27,29,32,37]
+ const weekly=schedule()
+ const choices=stock.map(([name,cost],i)=>{
+  const cat=group[i]??(i<=20?5:plants.includes(i)?1:2)
+  if(!cost||(category===6?!weekly.includes(i):category&&cat!==category))return ''
+  const price=weekly.includes(i)?Math.max(1,cost-2):cost
+  return `<button data-do="buy" data-i="${i}">${drawing(i)}${name}<b>${fruit}${price}${weekly.includes(i)?' · Sale':''}</b></button>`
+ }).join('')
  return `<div class="panel dark shop"><div class="head"><span>${fruit} ${coins}</span><h2>Shop</h2>${link(X,'Close','island')}</div>
  <div class="categories">${categories.map((name,i)=>`<button data-do="category" aria-pressed="${category===i}" data-i="${i}">${name}</button>`).join('')}</div>
  <div class="shelf">${category===4?stored||'<p>Use the pencil on your island to store decorations here.</p>':choices}</div></div>`
@@ -70,11 +84,12 @@ function place(data,id,index,tint=0){
  }
  const choices=[[595,457],[231,475],[403,360],[416,525],[147,409],[534,465],[309,395],[398,449],[278,523],[629,400]]
  const distance=([x,y])=>Math.min(...items.filter(a=>!a[5]).map(a=>Math.hypot(x-a[1],y-a[2])))
+ for(const a of choices)a[0]+=zones[area()][0]-400
  const [x,y]=choices.sort((a,b)=>distance(b)-distance(a))[0]
  items[items.length]=[id,x,y,(id===0||id===1) ? .7 : 1,false,false,tint]
  data.cove=items
 }
-function refresh(){document.querySelector('#island').innerHTML=editor(map(draft,true,selected))}
+function refresh(){document.querySelector('#island').innerHTML=editor(world());project()}
 function position(e){
  const svg=document.querySelector('.cove')
  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse())
@@ -82,8 +97,10 @@ function position(e){
 }
 function move(x,y){
  const item=draft[selected]
- const a=(x-400)/265,b=(y-435)/125,f=Math.max(1,Math.hypot(a,b))
- item[1]=Math.round(400+a/f*265);item[2]=Math.round(435+b/f*125)
+ const cx=zones[area()][0]
+ const u=Math.round((x-cx)/72+(y-435)/36),v=Math.round((x-cx)/72-(y-435)/36)
+ const a=(u+v)*36/265,b=(u-v)*18/125,f=Math.max(1,Math.hypot(a,b))
+ item[1]=Math.round(cx+a/f*265);item[2]=Math.round(435+b/f*125)
 }
 export function bindIsland(){
  const root=document.querySelector('#island')
@@ -104,7 +121,7 @@ export function bindIsland(){
   if(!drag.changed)remember()
   drag.changed=true
   move(x+drag.dx,y+drag.dy)
-  root.querySelector('.cove').outerHTML=map(draft,true,selected)
+  root.querySelector('.cove').outerHTML=world();project()
  }
  root.onpointerup=e=>{
   if(!drag||drag.id!==e.pointerId)return
@@ -137,7 +154,8 @@ export function islandAction(action,i,data,modal,save,esc){
   })
  }
  if(action==='buy'){
-  const [name,cost]=stock[i],{coins}=stats(data)
+  const [name,base]=stock[i],{coins}=stats(data)
+  const cost=schedule().includes(i)?Math.max(1,base-2):base
   const options=variants[i]&&coins>=cost?`<label>Style<select name="tint">${variants[i].map((v,n)=>'<option value="'+n+'">'+v+'</option>').join('')}</select></label>`:''
   modal(name,`<div class="sample">${drawing(i)}</div>${options}<p>${coins>=cost?'Spend '+cost+' bananas? You’ll have '+(coins-cost)+' left.':'Earn '+(cost-coins)+' more bananas to add this to your island.'}</p>`,coins>=cost?'Buy and place':'Back to shop',f=>{
    if(stats(data).coins<cost)return document.querySelector('dialog').close()
@@ -151,7 +169,28 @@ export function islandAction(action,i,data,modal,save,esc){
  if(action==='restore'){place(data,inventory(data)[i][0],i);save('Placed on island');visit('island');return}
  if(!draft)return
  if(action==='move')selected=i
- if(action==='keep'){data.cove=draft;save('Island saved');visit('island');return}
+ if(action==='nextZone'){travel((area()+1)%(data.lands+1));selected=-1}
+ if(action==='keep'){
+  const commit=()=>{
+   for(const a of draft)if(a[8]){
+    const [name,cost]=stock[a[0]]
+    data.spent.push({name,cost,day:day(),decoration:a[0]});a.length=8
+   }
+   data.cove=draft;save('Island saved');visit('island')
+  }
+  return fees()?modal('Save copies?','<p>Spend '+fees()+' bananas for your copies?</p>','Save island',commit):commit()
+ }
+ if(action==='rotate'&&selected!==-1){
+  remember()
+  const a=draft[selected]
+  a[7]=({0:12,12:-12,'-12':0})[a[7]||0]
+ }
+ if(action==='duplicate'&&selected!==-1){
+  const copy=[...draft[selected]],price=stock[copy[0]][1]
+  if(!price)return
+  if(fees()+price>stats(data).coins)return modal('More bananas needed','<p>A copy costs '+price+' bananas.</p>','Close',()=>document.querySelector('dialog').close())
+  remember();copy[8]=true;draft.push(copy);selected=draft.length-1;move(copy[1]+72,copy[2]+36)
+ }
  if(action==='size'&&selected!==-1){
   remember()
   const a=draft[selected]

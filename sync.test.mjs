@@ -67,3 +67,32 @@ test('focus XP, daily bonus and pause survive reload without duplicate payments'
  assert.equal(stats(copy).xp,25)
  assert.equal(copy.sessions[0].note,'Read')
 })
+
+import {advance,amount,weekCount,streakFor,discover,claimEvent} from './game.js'
+test('daily gifts survive sync and cannot be claimed twice',()=>{
+ const d=upgrade(structuredClone(initial))
+ const balance=stats(d).coins
+ assert.equal(claimEvent(d,0),3)
+ const copy=upgrade(JSON.parse(JSON.stringify(d)))
+ assert.equal(claimEvent(copy,0),0)
+ assert.equal(claimEvent(copy,1),0)
+ assert.equal(stats(copy).coins,balance+3)
+})
+test('partial progress, weekly target, undo and discovery use the same check-in',()=>{
+ const d=upgrade(structuredClone(initial)),q=d.quests[0]
+ Object.assign(q,{goal:2,weekly:1})
+ advance(d,q,1)
+ assert.equal(amount(d,q),1)
+ assert.equal(stats(d).count,0)
+ advance(d,q,1)
+ assert.equal(weekCount(d,q),1)
+ assert.equal(streakFor(d,q),1)
+ assert.equal(discover(d,q,()=>0),'Luna')
+ assert.equal(d.found[16],day())
+ advance(d,q,-1)
+ assert.equal(amount(d,q),1)
+ assert.equal(stats(d).coins,0)
+ advance(d,q,1)
+ assert.equal(discover(d,q,()=>.1),undefined)
+ assert.equal(stats(d).count,1)
+})

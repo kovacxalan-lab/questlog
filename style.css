@@ -112,7 +112,7 @@ main{overflow:auto;overscroll-behavior:contain}
 .shelf b{border:1.5px solid white;padding:4px 15px;min-width:84px;justify-content:center;border-radius:11px}
 .shelf p{grid-column:span 2}
 .sample svg{width:100%;height:152px}
-[data-mode=habits] main,[data-mode=profile] main{background:var(--paper)}
+[data-mode=habits] main,[data-mode=profile] main,[data-mode=events] main{background:var(--paper)}
 .paper{width:min(92%,610px);padding:var(--top) 0 calc(110px + var(--bottom));overflow-wrap:anywhere}
 .date h1{flex:1;font-size:clamp(21px,6.6vw,32px)}
 .date{gap:3px}
@@ -206,3 +206,79 @@ body{height:100dvh}
 .categories{min-width:0}
 body[data-mode=island] output:not(:empty){bottom:calc(var(--bottom) + 127px)}
 @media(max-width:355px){.habit{padding-inline:10px}.mark>svg{width:62px}.rowActions button{font-size:13px}}
+/* Island life */
+body:is([data-mode=island],[data-mode=edit]) #island{touch-action:none}
+.explore,.presents{position:absolute;left:max(12px,3vw);top:var(--top)}
+.presents{left:max(14px,3vw);width:45px;height:45px;background:#fff2b0;border:var(--stroke);border-radius:50%;box-shadow:var(--shadow)}
+.presents svg{width:26px;height:26px}
+.presents i{position:absolute;right:-2px;top:-3px;background:#f45d42;border:2px solid white;width:14px;height:14px;border-radius:50%}
+.explore{top:auto;bottom:calc(142px + var(--bottom));left:50%;translate:-50% 0}
+.explore button,.editZone{color:white;background:#10395bbb;border-radius:22px;font-size:14px;font-weight:650;padding:0 15px;min-height:37px;box-shadow:0 2px 3px #072f4b24}
+.explore button b{font-size:20px;line-height:1}
+body:not([data-mode=island]) :is(.explore,.presents){display:none}
+.editZone{position:absolute;left:50%;translate:-50%;top:calc(var(--top) + 77px);white-space:nowrap}
+.toolbox{width:min(97%,520px)}
+.toolbox>div{gap:4px}
+.toolbox button{font-size:12px}
+.dest,.zoom{display:flex;align-items:center;gap:12px;width:100%;justify-content:space-between}
+.dest svg{height:59px;width:60px}
+.dest{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.zoom button,.eventLink,.outings .actions button,.counter button,.routines [aria-pressed=true]{background:#e2eee5;color:#165b46;padding:0 10px;font-weight:680}
+.land1{filter:hue-rotate(-35deg)}.land2{filter:hue-rotate(25deg)}
+.golden .sea{filter:hue-rotate(-16deg) saturate(.8)}
+.golden .ground{filter:sepia(.26)}
+.wet #island:after{content:'';position:absolute;pointer-events:none;inset:0;opacity:.5;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='137' height='128'%3E%3Cpath d='M10 27l-3 10m35 40l-4 14m47-65l-2 8m28 70l-3 10m-40-59l-3 11' stroke='white' opacity='.6' stroke-linecap='round'/%3E%3C/svg%3E");animation:rain .7s linear infinite}
+@keyframes rain{to{background-position:-137px 512px}}
+.shoal,.gulls,.warm{pointer-events:none}
+.shoal{animation:shoal 20s linear infinite}
+.gulls{animation:gulls 28s ease-in-out infinite alternate}
+@keyframes shoal{0%{transform:translate(-590px,0);opacity:0}10%,80%{opacity:.7}45%{transform:translate(-200px,28px)}100%{transform:translate(320px,3px);opacity:0}}
+@keyframes gulls{to{transform:translate(-350px,38px)}}
+.bottle{cursor:pointer;animation:bob 2s ease-in-out infinite alternate}
+@keyframes bob{to{translate:0 8px}}
+.actor .heart,.actor .snack,.actor .sleep{display:none}
+.actor.friends .heart,.actor.munch .snack,.actor.asleep .sleep{display:block}
+.actor.asleep .sleep,.actor.friends .heart{animation:floating 2s ease-out infinite}
+@keyframes floating{from{opacity:0;translate:0 8px}35%{opacity:1}to{opacity:0;translate:0 -16px}}
+.timing .cove{animation:approach 1.4s ease-out}
+.timing .desk{animation:desk 1.5s ease-out}
+@keyframes approach{from{scale:.84}}
+@keyframes desk{0%,55%{opacity:0}to{opacity:1}}
+.actor .activity{animation:celebrate .7s ease-out 3}
+@keyframes celebrate{50%{translate:0 -12px}}
+.object11 .cast,.object11 .splash{display:none}
+.fish .cast,.swim .splash{display:block}
+#ambience{width:125px;margin:0}
+#session{max-height:calc(100dvh - var(--top) - var(--bottom));overflow:auto}
+#session select{background:#324457;color:white;border:1px solid #ffffff36}
+.outings .member{padding:14px}
+.outings .actions button:last-child{background:#165b46;color:white}
+.greeting{display:flex;align-items:center;gap:16px;background:#ffedc5;padding:14px;border-radius:var(--radius);margin:18px 0}
+.greeting svg{width:80px;height:80px}
+.greeting b{font-size:21px}
+.outings progress{height:9px;width:60%;accent-color:var(--green)}
+.collect{color:var(--green);font-weight:690;font-size:14px}
+.member>button:first-child{width:80px}
+.member.locked button svg{filter:grayscale(1)}
+.member>button:first-child svg{width:72px;height:76px}
+.fields,.heat,.routines,.counter{display:flex;gap:9px;align-items:center}
+.fields label{flex:1;min-width:0;margin:6px 0}
+.heat{display:grid;grid-template-columns:repeat(7,1fr);margin:14px 0;gap:5px}
+.heat i{height:24px;border-radius:6px;background:#e6dec9}
+.heat .hit{background:#26895e}.heat .off{opacity:.3}
+.routines{margin:0 0 15px;gap:4px}
+.routines button{font-size:14px;min-height:36px;padding:0 9px}
+.counter{justify-content:space-between;padding:6px 0}
+.habitTop small{margin-right:auto}
+.habitTop button{min-width:35px}
+.habitTop button svg{width:18px}
+@media(min-width:800px){.presents{left:max(5%,calc(50% - 360px))}}
+@media(max-height:700px){.explore{bottom:128px}.toolbox{bottom:8px}}
+@media(max-width:355px){.presents{width:37px;min-width:37px;height:37px;min-height:37px;left:5px}.toolbox{padding:8px 4px}.toolbox button{font-size:11px}}
+@media(orientation:landscape) and (max-height:540px){.explore{left:80%;bottom:46%}.presents{top:auto;bottom:20px}}
+@media(prefers-reduced-motion:reduce){*,#island:after{transition:none!important;animation:none!important}}
+
+body.trip :is(.dock,.side,.top,.presents,.explore){display:none}
+body.trip #island{pointer-events:none}
+body.trip .object11{translate:var(--shore-x) var(--shore-y);transition:translate .65s ease}
+.reel{width:auto;padding-inline:24px;position:fixed;left:50%;translate:-50%;bottom:calc(72px + var(--bottom));min-width:190px;z-index:4}

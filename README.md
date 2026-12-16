@@ -14,4 +14,12 @@ Old progress loads without resetting the save. Previously earned bonuses convert
 
 Use Node 24, npm ci, npm test and npm run build. The build embeds assets into a Worker and copies the database migration. Local Vite without a Worker runs in local-only mode. Run node check.mjs after building for the offline browser fixture. It expects Chromium at /usr/bin/chromium. The web app cannot enforce phone-wide app limits or install lock-screen widgets.
 
+## Exploring the cove
+
+Tap the gift for events, personal challenges, fishing and swimming. A rotating visitor has a daily request. Shore finds go into the collection book. Select a character to preview outfits. Every three days with two different assigned islanders raises their friendship levels.
+
+The island name opens the map. Bridges cost 15 and 30 bananas. Drag or pinch to explore, then visit an island to build there. The shop includes 37 purchasable designs with 279 item and color combinations. Three offers rotate each week. The library starts a study timer, the gym starts a movement break, the fishing hut takes you fishing and the farm pays once after a daily check-in.
+
+Set a quantity, unit and weekly target in the habit editor. Swipe right to finish or left to skip. Tap the calendar for the past five weeks. Weather is simulated locally. Audio depends on browser support and device settings.
+
 The public copy uses a placeholder project ID. Configure your own private Site before deploying.

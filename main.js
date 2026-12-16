@@ -1,3 +1,6 @@
+import {area,travel,magnify,camera,breathe,light,ambience} from './living'
+import {places} from './cove'
+import {companions,residentXP,bonds,events,claimEvent,claim,weekCount,streakFor,amount,advance,discover} from './game'
 import '@fontsource-variable/dm-sans/index.css'
 import '@fontsource-variable/fredoka/index.css'
 import './style.css'
@@ -9,6 +12,7 @@ const $=s=>document.querySelector(s)
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const key='questlog-v1',dlg=$('dialog'),form=$('dialog form')
 let data=upgrade(JSON.parse(localStorage.getItem(key))||structuredClone(initial))
+let routine="all"
 let today=day(),mode,filter=0,offset=0,category=0,inbox=false,timeout,audio
 function chime(){
  if(data.mute||!window.AudioContext)return
@@ -72,22 +76,25 @@ function habitPage(){
  const past=offset<0
  const log=data.log[stamp]||[]
  const active=habits(stamp)
- const rows=filter===1?log.filter(q=>q.daily!==false):active.filter(q=>!checked(q,stamp)&&!!skipped(q,stamp)===(filter===2))
+ const rows=(filter===1?log.filter(q=>q.daily!==false):active.filter(q=>!checked(q,stamp)&&!!skipped(q,stamp)===(filter===2))).filter(q=>routine==="all"||data.quests.find(a=>a.id===q.id)?.routine===routine)
  const groups=Object.create(null)
  for(const q of rows)(groups[q.group||data.quests.find(a=>a.id===q.id)?.group||'My habits']??=[]).push(q)
  return `<div class="paper">
  <div class="date"><h1>${dateText(offset)}</h1>${button('prev',0,'Previous day',ico('ChevronLeft'))}<button data-do="next" aria-label="Next day" ${!past?'disabled':''}>${ico('ChevronRight')}</button>${close()}</div>
  ${status(data)}
+ <div class="routines">${['all','morning','evening'].map(k=>`<button data-do="routine" data-key="${k}" aria-pressed="${routine===k}">${k==='all'?'All day':k==='morning'?'Morning':'Evening'}</button>`).join('')}</div>
  <div class="filters">${['To do','Done','Skipped'].map((l,i)=>`<button data-do="filter" data-i="${i}" aria-pressed="${filter===i}">${l}</button>`).join('')}</div>
  ${Object.entries(groups).map(([name,group])=>`<details open><summary>${esc(name)} · ${group.length}</summary>${group.map(q=>{
  const i=data.quests.findIndex(a=>a.id===q.id),current=data.quests[i]
  const n=q.buddy??current?.buddy??11
  const dots=Array.from({length:7},(_,j)=>`<i class="${checked(q,day(offset+j-6))?'hit':''}"></i>`).join('')
  const tally=Object.values(data.log).filter(a=>a.some(x=>x.id===q.id)).length
- return `<div class="habit">
- <div class="habitTop"><small>${fruit} ${q.xp/10} · ${tally} check-ins</small>${i>=0&&!past?button('editHabit',i,'Edit habit',ico('Ellipsis')):''}</div>
+ const goal=current?.goal||1,weekly=current?.weekly
+ return `<div class="habit" data-index="${i}">
+ <div class="habitTop"><small>${fruit} ${q.xp/10} · ${weekly?weekCount(data,q,stamp)+'/'+weekly+' this week':tally+' check-ins'}</small>${current?button('history',i,'Habit history',ico('CalendarDays')):''}${i>=0&&!past?button('editHabit',i,'Edit habit',ico('Ellipsis')):''}</div>
  <button class="mark" data-do="toggle" data-i="${i}" ${past||i<0?'disabled':''}><span><b>${esc(q.name)}</b><small>${esc(current?.note||'')}</small><span class="dots" aria-label="Last seven days">${dots}</span></span>${drawing(n,current?.type)}</button>
- ${i>=0&&!past?`<div class="rowActions">${filter===0?button('mini',i,'Just 2 min')+button('skip',i,'Skip'):''}${button(filter===2?'skip':'toggle',i,['Check in','Undo','Restore'][filter])}</div>`:''}</div>`
+ ${goal>1&&!past&&filter===0?`<div class="counter">${button('minus',i,'Subtract one','−')}<span>${amount(data,q)} / ${goal} ${esc(current.unit)}</span>${button('plus',i,'Add one','+')}</div>`:''}
+ ${i>=0&&!past?`<div class="rowActions">${filter===0?button('mini',i,'Just 2 min')+button('skip',i,'Skip'):''}${button(filter===2?'skip':'toggle',i,[goal>1?'Finish all':'Check in','Undo','Restore'][filter])}</div>`:''}</div>`
  }).join('')}</details>`).join('')||'<p>'+['Nothing left to check in.','No check-ins recorded.','No skipped habits.'][filter]+'</p>'}
  ${past?'<button data-do="today">Return to today</button>':'<button class="add" data-do="newHabit" aria-label="Add habit">'+ico('Plus')+'</button>'}</div>`
 }
@@ -101,39 +108,156 @@ function focus(){
  `<form id="session" class="dark panel"><h2>Focus time</h2>
  <input aria-label="Focus intention" id="note" maxlength="90" placeholder="What are you working on?">
  <div class="presets">${[5,15,25,45].map(n=>button('preset',n,n+' min')).join('')}</div>
+ <label>Sound<select id="ambience"><option>Rain</option><option>Music</option><option>Waves</option><option>Quiet</option></select></label>
  <label>Minutes<input id="length" type="number" value="25" min="1" max="180" required></label>
  <small>1 XP per minute · 1 banana per 5 min, minimum 1</small><button class="primary">Start focus</button></form>`}</div>`
+}
+function atlas(){
+ return modal('Island map',`<div class="zoom"><button type="button" data-do="out">− Zoom</button><button type="button" data-do="reset">Center</button><button type="button" data-do="in">+ Zoom</button></div><p>Drag the ocean or pinch to explore. Use the pencil to build on the island you visit.</p>${places.map((name,i)=>`<button type="button" class="dest" data-do="travel" data-i="${i}" ${i>data.lands+1?'disabled':''}>${drawing([0,22,30][i])}${name}<b>${i<=data.lands?'Visit':i===data.lands+1?'Bridge · '+(i*15):'Locked'}</b></button>`).join('')}`,'Back to island',()=>dlg.close())
+}
+function eventsPage(){
+ const guest=companions[3+Math.floor(Date.parse(today+'T00:00:00Z')/86400000)%3]
+ return `<div class="paper outings"><div class="head"><h1>Island events</h1>${close()}</div>${status(data)}
+ <div class="greeting">${drawing(guest[0])}<div><b>${guest[2]} is visiting</b><small>${guest[3]}</small></div></div>
+ ${events(data).map(([id,title,n,t,pay,hint],i)=>`<div class="member"><div><b>${esc(title)}</b><small>${hint}</small>
+ ${t>1?`<progress value="${n}" max="${t}"></progress> ${Math.min(n,t)}/${t}`:''}</div><button class="collect" data-do="collect" data-i="${i}" ${id in data.claims||n<t?'disabled':''}>${id in data.claims?'Claimed':fruit+pay+(n>=t?' · Get':'')}</button></div>`).join('')}
+ ${!data.plan||('plan:'+data.plan.id) in data.claims?button('plan',0,'Start a personal challenge'):''}
+ <h2>At the shore</h2><div class="actions">${button('fish',0,'Go fishing')}${button('swim',0,'Go swimming')}</div>
+ <p>Fish or swim for a small daily find. Missed days never cost bananas.</p></div>`
+}
+function wardrobe(id){
+ const xp=residentXP(data,id),wear=data.wear[id]||{}
+ const name=esc(data.names?.[id]||stock[id][0])
+ const opt=(key,labels)=>`<label>${key==='hat'?'Hat':'Clothing'}<select name="${key}">${labels.map((n,i)=>`<option value="${i}" ${wear[key]===i?'selected':''} ${i*50>xp?'disabled':''}>${n}${i*50>xp?' · '+i*50+' XP':''}</option>`).join('')}</select></label>`
+ const shared=bonds(data,id)
+ modal(name,`<div class="sample">${drawing(id,null,0,wear)}</div><p>${companions[id-11][3]}</p><small>${xp} XP · Friendship level ${1+Math.floor(shared/3)} · ${shared} shared days</small>${opt('hat',['Natural','Sun hat','Crown'])}${opt('scarf',['Original','Ocean scarf','Berry scarf'])}<a href="#profile">Collection and names</a>`,'Wear outfit',f=>{data.wear[id]={hat:+f.get('hat'),scarf:+f.get('scarf')};save('Outfit saved')})
+ for(const field of form.querySelectorAll('select'))field.onchange=()=>{
+  $('.sample').innerHTML=drawing(id,null,0,{hat:+form.elements.hat.value,scarf:+form.elements.scarf.value})
+ }
+}
+function history(q){
+ const marks=Array.from({length:35},(_,i)=>{
+  const s=day(i-34),yes=checked(q,s)
+  return `<i class="${yes?'hit':due(q,s)?'':'off'}" title="${s} · ${yes?'Done':skipped(q,s)?'Skipped':'No check-in'}"></i>`
+ }).join('')
+ return modal('Habit history',`<h2>${esc(q.name)}</h2><p>${streakFor(data,q)} ${q.weekly?'week':'day'} streak · ${weekCount(data,q)} this week</p><div class="heat">${marks}</div><small>Past 35 days, oldest first. Green marks a completed day.</small>`,'Close',()=>dlg.close())
+}
+function count(q,delta){
+ const had=checked(q)
+ if(!advance(data,q,delta))return notify('These bananas have already been spent.')
+ if(!had&&checked(q)){
+  const friend=discover(data,q)
+  data.lastActivity={at:Date.now(),type:q.type,buddy:q.buddy??11}
+  chime();if(data.buzz)navigator.vibrate?.(20)
+  const joined=friend||(stats(data).count===3?'Puffin':'')
+  return save((joined?joined+' joined! ':'')+'+'+q.xp+' XP · +'+q.xp/10+(q.xp===10?' banana':' bananas'))
+ }
+ save()
+}
+function endTrip(){
+ $('.reel')?.remove()
+ document.body.classList.remove('trip','fish','swim')
+}
+function seaTrip(kind){
+ const swimming=kind==='swim',key=kind+':'+today
+ if(key in data.claims)return notify('You already explored here today.')
+ location.hash='island'
+ travel(0)
+ const date=today
+ requestAnimationFrame(()=>{
+  if(location.hash!=='#island')return
+  const [,x,y]=inventory(data).find(a=>a[0]===11)
+  const button=document.createElement('button')
+  button.className='primary reel'
+  button.textContent=swimming?'Diving…':'Waiting for a bite…'
+  button.disabled=true
+  document.body.append(button)
+  document.body.style.setProperty('--shore-x',(swimming?365-x:410-x)+'px')
+  document.body.style.setProperty('--shore-y',(swimming?661-y:580-y)+'px')
+  document.body.classList.add('trip',kind)
+  setTimeout(()=>{
+   if(!button.isConnected)return
+   button.textContent=swimming?'Pick up pearl':'Reel it in!'
+   button.disabled=false
+   chime()
+   button.focus()
+  },1500+Math.random()*1100)
+  button.onclick=()=>{
+   endTrip()
+   const pay=swimming?1:2
+   if(date!==day()||!claim(data,key,pay))return
+   const catchName=swimming?'Pearl':['Silver sprat','Golden snapper','Moonfish'][Math.floor(Math.random()*3)]
+   data.catches??={}
+   data.catches[catchName]=(data.catches[catchName]||0)+1
+   chime();save(catchName+' · +'+pay+(pay===1?' banana':' bananas'))
+  }
+ })
+}
+function activity(a,i){
+ if(a==='atlas')return atlas()
+ if(['out','in','reset'].includes(a)){dlg.close();return a==='reset'?travel(area()):magnify(a==='out'?-.32:.32)}
+ if(a==='travel'){
+  if(i<=data.lands){travel(i);dlg.close();return}
+  if(i!==data.lands+1||!places[i])return
+  const cost=i*15,enough=stats(data).coins>=cost
+  return modal('Bridge to '+places[i],'<p>'+(enough?'Spend '+cost+' bananas to open a permanent building area?':'Earn '+(cost-stats(data).coins)+' more bananas for this bridge.')+'</p>',enough?'Build bridge':'Back',()=>{
+   if(!enough)return atlas()
+   data.spent.push({name:places[i],cost,day:today});data.lands=i;travel(i);save('Bridge built')
+  })
+ }
+ if(a==='resident')return wardrobe(inventory(data)[i][0])
+ if(a==='fish'||a==='swim')return seaTrip(a)
+ if(a==='plan')return modal('Personal challenge','<label>Goal<input name="goal" maxlength="48" placeholder="Build a reading routine" required></label><label>Active days<input type="number" name="days" min="2" max="90" value="7" required></label>','Start',f=>{data.plan={name:f.get('goal').trim(),days:+f.get('days'),start:today,id:Date.now()};save()})
+ if(a==='collect'||a==='bottle'){
+  const pay=claimEvent(data,a==='bottle'?1:i)
+  if(pay){chime();save('+'+pay+' bananas')}
+  return
+ }
+ if(a==='building'){
+  const id=inventory(data)[i][0]
+  if(id===17)return start(25,'Library study')
+  if(id===18)return start(5,'Movement break')
+  if(id===21)return atlas()
+  if(id===20)return seaTrip('fish')
+  if(id===19){
+   if(!data.log[today]?.length)return notify('Check in once to water the crops.')
+   if(!claim(data,'farm:'+today,3))return notify('Come back for tomorrow’s harvest.')
+   return save('Harvested 3 bananas')
+  }
+ }
 }
 function profile(){
  const w=stats(data)
  const members=[[11,w.xp,0,'XP'],...visitors(data)]
  return `<div class="paper"><div class="head"><h1>My island</h1>${close()}</div>${status(data)}
  <div class="numbers"><span>Check-ins<b>${w.count}</b></span><span>Focus<b>${w.minutes} min</b></span><span>Streak<b>${w.streak} days</b></span></div>
- <h2>Islanders</h2>${members.map(([id,n,target,unit])=>{
+ <a class="eventLink" href="#events">Island events and gifts</a><h2>Collection book</h2>${members.map(([id,n,target,unit])=>{
  const xp=id===11?w.xp:Object.values(data.log).flat().filter(q=>q.buddy===id).reduce((s,q)=>s+q.xp,0)
  const present=n>=target
- return `<div class="member">${drawing(id)}<div><b>${esc(data.names?.[id]||stock[id][0])}</b><small>${present?'Level '+(1+Math.floor(xp/200))+' · '+xp+' XP':n+' / '+target+' '+unit+' to join'}</small></div>${present?button('rename',id,'Rename',ico('Pencil')):''}</div>`
+ return `<div class="member ${present?'':'locked'}"><button data-do="wardrobe" data-i="${id}" aria-label="Outfit and personality" ${present?'':'disabled'}>${drawing(id)}</button><div><small>${companions[id-11][1]}</small><b>${esc(data.names?.[id]||stock[id][0])}</b><small>${present?'Level '+(1+Math.floor(xp/200))+' · '+xp+' XP':n+' / '+target+' '+unit+' to join'+(id>13?' or a lucky find':'')}</small></div>${present?button('rename',id,'Rename',ico('Pencil')):''}</div>`
  }).join('')}
+ ${data.catches?`<h2>Shore finds</h2>${Object.entries(data.catches).map(([name,n])=>'<p>'+esc(name)+' × '+esc(n)+'</p>').join('')}`:''}
  <h2>Last seven days</h2>${Array.from({length:7},(_,i)=>{
  const entries=(data.log[day(-i)]||[]),sessions=data.sessions.filter(t=>t.day===day(-i))
  return `<details><summary>${dateText(-i)} · ${entries.length} done</summary>${entries.map(q=>'<p>'+esc(q.name)+'</p>').join('')}${sessions.map(t=>'<p>'+esc(t.note||'Focus')+' · '+t.minutes+' min</p>').join('')||''}${!sessions.length&&!entries.length?'<p>No activity.</p>':''}</details>`
  }).join('')}</div>`
 }
 function start(minutes,note){
- if(data.timer)return
- data.timer={minutes,note,end:Date.now()+minutes*60000}
+ if(data.timer){location.hash='focus';return}
+ data.timer={minutes,note,sound:$('#ambience')?.value||'Rain',end:Date.now()+minutes*60000}
  save()
  location.hash='focus'
 }
 function render(){
  today=day()
  const route=location.hash.slice(1)
- mode=['habits','tasks','profile','focus','edit','shop'].includes(route)?route:route==='quests'?'habits':'island'
+ mode=['events','habits','tasks','profile','focus','edit','shop'].includes(route)?route:route==='quests'?'habits':'island'
  document.body.dataset.mode=mode
- document.body.classList.toggle('night',!!data.night||mode==='focus')
+ ambience(data.timer,data.mute)
  document.body.classList.toggle('timing',mode==='focus'&&!!data.timer)
  const root=$('#island')
  root.innerHTML=home(data,mode)
+ breathe(data,mode)
  root.inert=!['edit','island','tasks'].includes(mode)
  if(mode==='focus'){
   const mango=inventory(data).find(a=>a[0]===11)
@@ -141,7 +265,7 @@ function render(){
   svg.style.setProperty('--x',mango[1]/8+'%')
   svg.style.setProperty('--y',(mango[2]-84)/7.2+'%')
  }
- $('main').innerHTML=({tasks,habits:habitPage,profile,focus,shop:()=>catalog(data,category)})[mode]?.()||''
+ $('main').innerHTML=({events:eventsPage,tasks,habits:habitPage,profile,focus,shop:()=>catalog(data,category)})[mode]?.()||''
  if($('#quick'))$('#quick').onsubmit=e=>{
   e.preventDefault()
   const name=$('#quick input').value.trim()
@@ -154,7 +278,9 @@ function render(){
 }
 function tick(){
  if(day()!==today){offset=0;dlg.close();return render()}
+ light(data,mode)
  const t=data.timer
+ if(t&&Date.now()>=t.end)ambience(null,true)
  if(!t||!$('.clock'))return
  const seconds=Math.max(0,Math.ceil((t.remaining??(t.end-Date.now()))/1000))
  const clock=$('.clock')
@@ -171,6 +297,9 @@ function editHabit(item){
  <label>Name<input name="name" maxlength="90" value="${esc(item?.name)}" required autofocus></label>
  <label>Minimum to count<input name="note" maxlength="100" placeholder="e.g. Read one page" value="${esc(item?.note)}"></label>
  <label>Group<input name="group" maxlength="35" placeholder="My habits" value="${esc(item?.group)}"></label>
+ <label>Routine<select name="routine">${options([['all','Any time'],['morning','Morning'],['evening','Evening']],item?.routine||routine)}</select></label>
+ <div class="fields"><label>Daily target<input type="number" name="goal" value="${item?.goal||1}" min="1" max="999" required></label><label>Unit<input name="unit" maxlength="18" value="${esc(item?.unit)}" placeholder="glasses"></label></div>
+ <label>Weekly target<select name="weekly">${options([[0,'Follow selected days'],...[1,2,3,4,5,6,7].map(n=>[n,n+' days a week'])],item?.weekly||0)}</select></label>
  <label>Difficulty<select name="xp">${options([[10,'Tiny · 1 banana'],[20,'Easy · 2 bananas'],[30,'Medium · 3 bananas'],[50,'Hard · 5 bananas']],item?.xp??20)}</select></label>
  <label>Activity<select name="type">${options(['Study','Health','Work','Personal'].map(name=>[name,name]),item?.type||'Personal')}</select></label>
  <label>Islander<select name="buddy">${options(people.map(id=>[id,data.names?.[id]||stock[id][0]]),item?.buddy??11)}</select></label>
@@ -179,8 +308,10 @@ function editHabit(item){
   const name=f.get('name').trim(),days=f.getAll('days').map(Number)
   if(!name||!days.length){$('dialog legend').textContent='Enter a name and choose at least one day';return}
   const q=item||{daily:true,id:Date.now(),day:today}
-  Object.assign(q,{name,days,type:f.get('type'),xp:+f.get('xp'),note:f.get('note').trim(),group:f.get('group').trim(),buddy:+f.get('buddy')})
+  if(+f.get('weekly')>days.length){$('dialog legend').textContent='Select enough days to meet the weekly target';return}
+  Object.assign(q,{name,days,goal:+f.get('goal'),unit:f.get('unit').trim(),routine:f.get('routine'),weekly:+f.get('weekly'),type:f.get('type'),xp:+f.get('xp'),note:f.get('note').trim(),group:f.get('group').trim(),buddy:+f.get('buddy')})
   if(!item)data.quests.push(q)
+  routine='all'
   filter=0;save('Habit saved')
  })
  if(item)$('#remove').onclick=()=>modal('End this habit?','<p>Past check-ins stay in your history.</p>','End habit',()=>{item.archived=true;save()})
@@ -204,15 +335,21 @@ document.addEventListener('click',e=>{
  const a=b.dataset.do,i=Number(b.dataset.i),q=data.quests[i]
  if(a==='close')return dlg.close()
  if(day()!==today)return tick()
- if(['buy','profile','rest','move','undo','flip','store','keep','restore','journal','size'].includes(a))return islandAction(a,i,data,modal,save,esc)
+ if(['atlas','out','in','reset','travel','resident','fish','swim','plan','collect','bottle','building'].includes(a))return activity(a,i)
+ if(a==='routine'){routine=b.dataset.key;return render()}
+ if(a==='history')return history(q)
+ if(a==='wardrobe')return wardrobe(i)
+ if((a==='plus'||a==='minus')&&q&&!offset)return count(q,a==='plus'?1:-1)
+ if(['nextZone','duplicate','rotate','buy','profile','rest','move','undo','flip','store','keep','restore','journal','size'].includes(a))return islandAction(a,i,data,modal,save,esc)
  if(a==='settings')return modal('Settings',`
- <label class="inline"><input name="night" type="checkbox" ${data.night?'checked':''}>Evening lighting</label>
+ <label>Lighting<select name="lighting">${['Local time','Day','Night'].map((v,i)=>`<option value="${i}" ${i===(data.lighting==='auto'?0:data.night?2:1)?'selected':''}>${v}</option>`).join('')}</select></label>
+ <label>Weather<select name="weather">${['Auto','Clear','Rain'].map(v=>`<option value="${v.toLowerCase()}" ${data.weather===v.toLowerCase()?'selected':''}>${v}</option>`).join('')}</select></label>
  <label class="inline"><input name="buzz" type="checkbox" ${data.buzz?'checked':''}>Vibrate on check-in</label>
- <label class="inline"><input name="sound" type="checkbox" ${!data.mute?'checked':''}>Play reward sounds</label>
+ <label class="inline"><input name="sound" type="checkbox" ${!data.mute?'checked':''}>Sound and focus ambience</label>
  <button type="button" data-do="journal">${ico('NotebookPen')} Campfire journal</button>
  <a href="#profile">Islanders and progress</a>
  <p>Cloud save · <span id="syncMessage">${esc($('#sync').textContent)}</span></p>`,'Save settings',f=>{
-  data.night=f.has('night');data.buzz=f.has('buzz');data.mute=!f.has('sound');save()
+  data.weather=f.get('weather');data.lighting=f.get('lighting')==='0'?'auto':'manual';data.night=f.get('lighting')==='2';data.buzz=f.has('buzz');data.mute=!f.has('sound');save()
  })
  if(a==='sound'){data.mute=!data.mute;chime();return save(data.mute?'Sound off':'Sound on')}
  if(a==='category'){category=i;return render()}
@@ -237,14 +374,7 @@ document.addEventListener('click',e=>{
   else skip.push(q.id)
   return save()
  }
- if(a==='toggle'&&q&&!offset){
-  const before=stats(data),had=checked(q)
-  if(!check(data,q))return notify('These bananas have already been spent.')
-  if(had)return save('Check-in undone')
-  chime();if(data.buzz)navigator.vibrate?.(20)
-  const w=stats(data)
-  return save((w.count===3?'Puffin joined! ':w.level>before.level?'Level '+w.level+'! ':'')+'+'+q.xp+' XP · +'+q.xp/10+(q.xp===10?' banana':' bananas'))
- }
+ if(a==='toggle'&&q&&!offset)return count(q,checked(q)?-(q.goal||1):q.goal||1)
  if(a==='mini')return modal('Just two minutes',`<p>${esc(q.note||q.name)}</p><p>${data.timer?'You already have a timer running.':'Start with the smallest part. Check in when you’ve done enough for today.'}</p>`,data.timer?'View timer':'Start two minutes',()=>{dlg.close();if(data.timer)location.hash='focus';else start(2,q.name)})
  if(a==='preset'){$('#length').value=i;return}
  const t=data.timer
@@ -255,14 +385,17 @@ document.addEventListener('click',e=>{
  }
  if(a==='cancel')return modal('Stop focusing?','<p>This unfinished session won’t earn bananas or XP.</p>','Stop session',()=>{delete data.timer;save();location.hash='island'})
  if(a==='finish'&&finishFocus(data)){
+  const surprise=1+Math.floor(Math.random()*4)
+  data.sessions.at(-1).pay+=surprise
+  data.lastActivity={at:Date.now(),type:'Study',buddy:11}
   const w=stats(data)
-  chime();save((w.minutes>=25&&w.minutes-t.minutes<25?'Turtle joined! ':'')+'+'+t.minutes+' XP · +'+data.sessions.at(-1).pay+(data.sessions.at(-1).pay===1?' banana':' bananas'))
+  chime();save((w.minutes>=25&&w.minutes-t.minutes<25?'Turtle joined! ':'')+'+'+t.minutes+' XP · +'+data.sessions.at(-1).pay+(' bananas · '+surprise+' surprise'))
   location.hash='island'
  }
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.open)location.hash='island'})
 window.onhashchange=()=>{
- if(location.hash!=='#island')notify('')
+ if(location.hash!=='#island'){endTrip();notify('')}
  offset=filter=category=0;inbox=false
  dlg.close();render();$('main').scrollTop=0
 }
@@ -273,7 +406,19 @@ function applyRemote(next){
  if(editing)notify('Island updated from another device. Editor refreshed.')
 }
 window.onstorage=e=>{if(e.key===key)applyRemote(JSON.parse(e.newValue)||structuredClone(initial))}
+let swipe
+$('main').addEventListener('touchstart',e=>{
+ const card=e.target.closest('.habit')
+ swipe=card&&e.touches.length===1?{card,x:e.touches[0].clientX,y:e.touches[0].clientY}:null
+},{passive:true})
+$('main').addEventListener('touchend',e=>{
+ if(!swipe||mode!=='habits'||offset||filter)return
+ const {x,y,card}=swipe;swipe=null
+ const dx=e.changedTouches[0].clientX-x
+ if(Math.abs(dx)>76&&Math.abs(e.changedTouches[0].clientY-y)<36)card.querySelector(dx>0?'.mark':'[data-do=skip]')?.click()
+})
 bindIsland()
+camera()
 render()
 const queueSave=connect(key,applyRemote)
 setInterval(tick,1000)
