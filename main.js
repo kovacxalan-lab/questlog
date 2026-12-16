@@ -7,17 +7,22 @@ import {connect} from './sync'
 import '@fontsource-variable/dm-sans/index.css'
 import '@fontsource/anton/latin-400.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
-import {scenery,headerArt,rail,glyph,bonusId} from './hud.js'
+import {scenery,glyph,bonusId} from './hud.js'
 import './style.css'
+import '@fontsource-variable/fredoka/index.css'
+import './tide.css'
+import {home,bindIsland,more,catalog,focusPage,islandAction,resetEditor} from './island'
+import {portrait} from './cove'
 import {createElement,House,Map as TrailMap,ListChecks,ChartNoAxesColumn,Gift,Plus,Ellipsis,Check,X,Settings} from 'lucide'
 import {journey,day,date,initial,stats} from './game'
 const $=s=>document.querySelector(s)
 const icon=i=>createElement(i,{'aria-hidden':'true'}).outerHTML
 scenery()
-const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
-const dlg=$('dialog'),form=$('form'),key='questlog-v1'
+bindIsland()
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const dlg=$('dialog'),form=$('dialog form'),key='questlog-v1'
 let data=JSON.parse(localStorage.getItem(key))||initial,today=day(),timer
-let preview, ranksBack='Progress'
+let preview, ranksBack='Progress',filter='All'
 const tabs={Quests:ListChecks,Trail:TrailMap,Village:House,Progress:ChartNoAxesColumn,Rewards:Gift}
 function notify(msg){
  clearTimeout(timer);$('output').textContent=msg
@@ -33,43 +38,79 @@ function render(){
  table=null
  playing=false
  today=day()
- const screen=['Village','Focus','Album','Season'].find(n=>'#'+n.toLowerCase()===location.hash)
+ const mode=location.hash.slice(1)||'island'
+ const scene=['edit','island','focus'].includes(mode)
+ const special=['more','shop','tasks','focus'].includes(mode)
+ document.body.dataset.mode=mode
+ document.body.classList.toggle('onMap',scene)
+ $('#island').innerHTML=home(data,mode)
+ $('#island').inert=!scene||mode==='focus'
+ const screen=['Village','Album','Season'].find(n=>'#'+n.toLowerCase()===location.hash)
  const viewingRanks=location.hash==='#ranks'
  const tab=viewingRanks?'Progress':screen?'Village':Object.keys(tabs).find(t=>'#'+t.toLowerCase()===location.hash)||'Quests'
  const {xp,coins,level,streak}=stats(data)
- $('article').className=viewingRanks?'ranks':tab.toLowerCase()
+ $('article').className=viewingRanks?'ranks':special?mode:tab.toLowerCase()
  const complete=data.log[today]||[]
- const quests=data.quests.filter(q=>q.daily||q.day===today)
- $('nav').innerHTML=Object.entries(tabs).map(([name,i])=>`<a href="#${name.toLowerCase()}" ${name===tab?'aria-current="page"':''}>${icon(i)}${name}</a>`).join('')
+ const quests=data.quests.filter(q=>mode==='tasks'?!q.daily&&q.day===today:q.daily||q.day===today)
+ const checked=q=>complete.some(c=>c.id===q.id)
+ const count=quests.filter(checked).length
+ $('nav').innerHTML=Object.entries(tabs).map(([name,i])=>`<a href="#${name.toLowerCase()}" ${name===tab&&!['shop','more'].includes(mode)?'aria-current="page"':''}>${icon(i)}${name==='Quests'?'Habits':name}</a>`).join('')
  $('aside').innerHTML=`<a href="#progress" title="Day streak" aria-label="${streak} day streak">${glyph('fire')}${streak}</a><a href="#rewards" title="Coins" aria-label="${coins} coins">${glyph('coin')}${coins}</a><button aria-label="Game settings" data-do="settings">${icon(Settings)}</button>`
- $('section').innerHTML=tab==='Quests'?headerArt(data,xp):''
+ $('section').innerHTML=mode==='quests'?`<a href="#ranks" class="player">${portrait}<b>Level ${level} · ${rankFor(xp).name}</b><span>${xp%200} / 200 XP</span></a>`:''
  const heading=(title,sub,add)=>`<div class="heading"><div><h1>${title}</h1><small>${sub}</small></div>${add?`<button class="primary" data-do="add">${icon(Plus)}Add ${add}</button>`:''}</div>`
- const more=(i,name)=>`<button data-do="edit" data-i="${i}" aria-label="Edit ${esc(name)}">${icon(Ellipsis)}</button>`
+ const editButton=(i,name)=>`<button data-do="edit" data-i="${i}" aria-label="Edit ${esc(name)}">${icon(Ellipsis)}</button>`
  let html=''
- if(viewingRanks){html=rankOverview(xp,preview,ranksBack)}else if(tab==='Quests'){
+ if(mode==='more')html=more(data)
+ else if(mode==='shop')html=catalog(data)
+ else if(mode==='focus')html=focusPage(data,esc)
+ else if(scene)html=''
+ else if(viewingRanks){html=rankOverview(xp,preview,ranksBack)}else if(tab==='Quests'){
  const target=bonusId(data)
- html='<div class="worklist">'+heading('Daily quests',date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+' <span>/</span> '+complete.length+' of '+quests.length+' done','quest')
- html+=quests.map(q=>{
+ const one=mode==='tasks'
+ const bonus=data.quests.find(q=>q.id===target)
+ const awarded=complete.some(c=>c.id===target&&c.target===target)
+ html='<div class="worklist">'+heading(one?'Tasks':'Habits',date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+' · '+count+' of '+quests.length+' done',one?'task':'habit')
+ if(one){
+  if(data.timer)html+='<a class="textLink" href="#focus">Back to focus '+glyph('arrow')+'</a>'
+  if(bonus)html+=`<div class="dailyBonus">${glyph('target')}<div><b>Daily bonus · ${awarded?'Earned 2 coins':'+2 coins'}</b><small>${esc(bonus.name)}</small></div>${awarded?icon(Check):`<button data-do="toggle" data-i="${data.quests.indexOf(bonus)}">Done</button>`}</div>`
+  html+='<form id="quickTask"><input aria-label="New task" placeholder="Add a task for today" maxlength="90" required><button type="submit" class="primary" aria-label="Save task">'+icon(Plus)+'</button></form>'
+ }
+ html+='<div class="filters">'+['All','To do','Done'].map(f=>`<button data-do="filter" aria-pressed="${filter===f}">${f}</button>`).join('')+'</div>'
+ const list=quests.filter(q=>filter==='All'||checked(q)===(filter==='Done'))
+ html+=list.map(q=>{
  const done=complete.some(c=>c.id===q.id)
- return `<div class="row task ${done?'done':''}"><button role="checkbox" aria-checked="${done}" data-do="toggle" data-i="${data.quests.indexOf(q)}"><i>${done?icon(Check):''}</i><div class="type ${q.type}">${glyph(q.type)}</div><div class="name"><span class="questTitle">${esc(q.name)}</span><small>${glyph(q.type)}${q.type} <span>·</span> ${q.daily?'Daily':'Once'}${target===q.id?'<em title="Daily mission">'+glyph('target')+' +2 coins</em>':''}</small></div><b>+${q.xp} XP</b></button>${more(data.quests.indexOf(q),q.name)}</div>`
- }).join('')||'<p>Add your first quest to start earning XP.</p>'
- html+='</div>'+rail(data)
+ return `<div class="row task ${done?'done':''}"><button role="checkbox" aria-checked="${done}" data-do="toggle" data-i="${data.quests.indexOf(q)}"><i>${done?icon(Check):''}</i><div class="type ${q.type}">${glyph(q.type)}</div><div class="name"><span class="questTitle">${esc(q.name)}</span><small>${glyph(q.type)}${q.type} <span>·</span> ${q.daily?'Daily':'Once'}${target===q.id?'<em title="Daily mission">'+glyph('target')+' +2 coins</em>':''}</small></div><b>+${q.xp} XP</b></button>${editButton(data.quests.indexOf(q),q.name)}</div>`
+ }).join('')||'<p>'+(filter==='Done'?'No check-ins yet today.':filter==='To do'&&quests.length?'All done for today.':one?'Add a one-time task for today. It will also appear in Habits.':'Add a habit to get started.')+'</p>'
+ html+='</div>'
+ if(!one)html+='<a class="textLink" href="#tasks">Today’s one-time tasks '+glyph('arrow')+'</a>'
+ else html+='<a class="textLink" href="#quests">View all habits '+glyph('arrow')+'</a>'
  }else if(tab==='Trail'){html=trail(data,false,dice(data))
  }else if(tab==='Village'){html=page(data,screen)
  }else if(tab==='Progress'){
  html=heading('Progress',`${xp} total XP · ${streak} day streak`)
- html+=rankLink(xp)+'<h2>Last seven days</h2>'+activity(data)+'<p>Complete one quest each day to keep your streak.</p>'
+ const sessions=data.sessions||[],minutes=world(data,today).minutes
+ html+=rankLink(xp)+'<h2>Focus time</h2><p>'+minutes+' min total · '+(sessions.length?Math.round(minutes/sessions.length):0)+' min average</p>'+sessions.slice(-3).reverse().map(t=>'<small>'+esc(t.day)+' · '+t.minutes+' min '+esc(t.note||'')+'</small>').join('')+'<h2>Last seven days</h2>'+activity(data)+'<p>Complete one quest each day to keep your streak.</p>'
  for(let i=0;i>-7;i--){
  const done=data.log[day(i)]||[]
  html+=`<div class="row ${done.length?"":"empty"}"><div class="name">${i?date(i).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}):'Today'}<small>${done.map(q=>esc(q.name)).join(' · ')||'No quests completed'}</small></div><b>${done.reduce((a,q)=>a+q.xp,0)} XP</b></div>`
  }
  }else{
  html=heading('Rewards',`${coins} coins available · 10 XP earns 1 coin`,'reward')
- html+=data.rewards.map((r,i)=>`<div class="row">${glyph('gift')}<div class="name">${esc(r.name)}<small>${r.cost} coins</small></div><button class="primary" data-do="claim" data-i="${i}" ${coins<r.cost?'disabled':''}>${coins<r.cost?(r.cost-coins)+" more":"Redeem"}</button>${more(i,r.name)}</div>`).join('')||'<p>Add a reward to save up for.</p>'
+ html+=data.rewards.map((r,i)=>`<div class="row">${glyph('gift')}<div class="name">${esc(r.name)}<small>${r.cost} coins</small></div><button class="primary" data-do="claim" data-i="${i}" ${coins<r.cost?'disabled':''}>${coins<r.cost?(r.cost-coins)+" more":"Redeem"}</button>${editButton(i,r.name)}</div>`).join('')||'<p>Add a reward to save up for.</p>'
  html+=shop(data,coins)
  if(data.spent.length)html+='<h2>Redeemed</h2>'+data.spent.slice().reverse().map(r=>`<div class="row"><div class="name">${esc(r.name)}<small>${r.day}</small></div>−${r.cost} coins</div>`).join('')
  }
  $('article').innerHTML=html;tick()
+ if($('#quickTask'))$('#quickTask').onsubmit=e=>{
+  e.preventDefault()
+  const name=e.currentTarget.querySelector('input').value.trim()
+  if(!name)return
+  data.quests.push({id:Date.now(),name,day:day(),type:'Personal',daily:false,xp:10})
+  filter='All';save()
+  $('#quickTask input')?.focus()
+ }
+ $('article').parentElement.hidden=scene&&mode!=='focus'
+ $('header').hidden=scene
  if(tab==='Trail'){
   const host=$('.tabletop')
   import('./expedition.js').then(({mount})=>{
@@ -80,9 +121,12 @@ function render(){
 function tick(){
  const clock=$('.clock')
  if(!clock||!data.timer)return
- const seconds=Math.max(0,Math.ceil((data.timer.end-Date.now())/1000))
+ const seconds=Math.max(0,Math.ceil((data.timer.remaining??(data.timer.end-Date.now()))/1000))
  clock.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')
  $('[data-do=finish]').disabled=seconds>0
+ $('[data-do=finish]').hidden=seconds>0
+ $('[data-do=pause]').hidden=!seconds
+ $('[data-do=cancel]').hidden=!seconds
 }
 setInterval(tick,1000)
 function modal(title,content,submit,fn){
@@ -93,7 +137,7 @@ function modal(title,content,submit,fn){
 document.addEventListener('click',e=>{
  const button=e.target.closest('[data-do]');if(!button)return
  const action=button.dataset.do,i=Number(button.dataset.i)
- const reward=location.hash==='#rewards',items=reward?data.rewards:data.quests,item=items[i],noun=reward?'reward':'quest'
+ const reward=location.hash==='#rewards',items=reward?data.rewards:data.quests,item=items[i],noun=reward?'reward':location.hash==='#tasks'?'task':'habit'
  const {coins,level}=stats(data)
  if(action==='preview'){
   if(preview===i)return
@@ -104,7 +148,9 @@ document.addEventListener('click',e=>{
  }
  if(action==='close')return dlg.close()
  if(day()!==today){dlg.close();render();return}
- if(action==='settings')return modal('Game settings',`<p id="syncMessage">${esc($('#sync').textContent)}</p><p>Your private cloud save updates across devices. If offline, keep this browser’s data until it syncs. Finish the daily mission marked with a yellow target to earn two extra coins. Daily quests reset at local midnight. Finish one to keep your streak.</p><label><input type="checkbox" name="buzz" ${data.buzz?'checked':''}> Vibrate on completion where supported</label>`,'Save settings',f=>{data.buzz=f.has('buzz');save()})
+ if(['buy','profile','rest','move','undo','flip','store','keep','restore','journal'].includes(action))return islandAction(action,i,data,modal,save,esc)
+ if(action==='filter'){filter=button.textContent;return render()}
+ if(action==='settings')return modal('Game settings',`<p id="syncMessage">${esc($('#sync').textContent)}</p><p>Your private cloud save updates across devices. If offline, keep this browser’s data until it syncs. Finish the daily mission marked with a yellow target to earn two extra coins. Daily habits reset at local midnight. Finish one to keep your streak.</p><label><input type="checkbox" name="buzz" ${data.buzz?'checked':''}> Vibrate on completion where supported</label>`,'Save settings',f=>{data.buzz=f.has('buzz');save()})
  if(playing)return
  if(action==='roll'||action==='practice'){
   const practice=action==='practice'
@@ -155,15 +201,22 @@ document.addEventListener('click',e=>{
   })
  }
  if(action==='start'&&!data.timer&&[5,15,25].includes(i)){
-  data.timer={minutes:i,end:Date.now()+i*60000}
+  data.timer={minutes:i,end:Date.now()+i*60000,note:$('#intention')?.value.trim()||''}
   return save('Focus session started')
+ }
+ if(action==='pause'&&data.timer){
+  if(data.timer.remaining!=null){
+   data.timer.end=Date.now()+data.timer.remaining
+   delete data.timer.remaining
+  }else if(data.timer.end>Date.now())data.timer.remaining=data.timer.end-Date.now()
+  return save()
  }
  if(action==='cancel')return modal('End this session?','<p>Unfinished sessions give no damage or coins. Your previous progress stays safe.</p>','End session',()=>{delete data.timer;save()})
  if(action==='finish'){
   const before=world(data,today)
   if(!finishFocus(data,today))return
   const after=world(data,today)
-  return save((after.kills>before.kills?'Boss defeated · +1 chest':(after.damage-before.damage)+' damage')+' · +'+(after.extras-before.extras)+' coins')
+  return save((before.minutes<25&&after.minutes>=25?'Turtle joined your island! ':'')+(after.kills>before.kills?'Boss defeated · +1 chest':(after.damage-before.damage)+' damage')+' · +'+(after.extras-before.extras)+' coins')
  }
  if(action==='pet'){
   const [name,kind,cost]=pets[i]
@@ -187,31 +240,41 @@ document.addEventListener('click',e=>{
  const earned=stats(data).coins-coins
  const after=stats(data)
  const promotion=after.level>level?(rankFor(after.xp)!==rankFor(after.xp-item.xp)?rankFor(after.xp).name+' unlocked! ':'Level '+after.level+'! '):''
- save(promotion+'+'+item.xp+' XP · +'+earned+(earned===1?' coin':' coins')+' · +1 roll')
+ save((world(data,today).count===3?'Puffin joined your island! ':'')+promotion+'+'+item.xp+' XP · +'+earned+(earned===1?' coin':' coins')+' · +1 roll')
  }
- document.querySelectorAll('[data-do=toggle]')[data.quests.slice(0,i).filter(q=>q.daily||q.day===today).length]?.focus({preventScroll:true})
+ document.querySelector('[data-do=toggle][data-i="'+i+'"]')?.focus({preventScroll:true})
  return
  }
  if(action==='claim')return modal('Redeem reward',`<p>Spend ${item.cost} coins on “${esc(item.name)}”? You’ll have ${coins-item.cost} left.</p>`,'Redeem',()=>{data.spent.push({...item,day:today});save('Reward redeemed')})
  const done=!reward&&item&&data.log[today]?.some(q=>q.id===item.id)
  if(done)return modal('Quest complete','<p>Uncheck this quest before editing it. You can also end its daily repeat and keep today’s XP.</p>',item.daily?'Stop repeating':'Close',()=>{item.daily=false;item.day=today;save()})
  const select=(label,k,options,current)=>`<label>${label}<select name="${k}">${options.map(o=>`<option ${o===current?'selected':''}>${o}</option>`).join('')}</select></label>`
- modal((item?'Edit ':'Add ')+noun,`<label>Name<input autofocus required maxlength="90" pattern=".*\\S.*" name="title" value="${esc(item?.name||'')}"></label>`+(reward?`<label>Coin cost<input required type="number" min="1" max="9999" name="cost" value="${item?.cost||10}"></label>`:select('Category','type',['Study','Health','Work','Personal'],item?.type)+select('XP','xp',[10,20,30,50],item?.xp||20)+select('Repeat','repeat',['Daily','Today only'],item?.daily===false?'Today only':'Daily'))+(item?'<button type="button" id="remove">Delete '+noun+'</button>':''),item?'Save changes':'Add '+noun,f=>{
+ modal((item?'Edit ':'Add ')+noun,`<label>Name<input autofocus required maxlength="90" pattern=".*\\S.*" name="title" value="${esc(item?.name||'')}"></label>`+(reward?`<label>Coin cost<input required type="number" min="1" max="9999" name="cost" value="${item?.cost||10}"></label>`:select('Category','type',['Study','Health','Work','Personal'],item?.type)+select('XP','xp',[10,20,30,50],item?.xp||20)+(noun==='task'?'':select('Repeat','repeat',['Daily','Today only'],item?.daily===false?'Today only':'Daily')))+(item?'<button type="button" id="remove">Delete '+noun+'</button>':''),item?'Save changes':'Add '+noun,f=>{
  const name=f.get('title').trim()
+ if(!name)return
+ filter='All'
  const entry=reward?{name,cost:+f.get('cost')}:{name,id:item?.id??Date.now(),type:f.get('type'),xp:+f.get('xp'),daily:f.get('repeat')==='Daily',day:today}
  if(item)items[i]=entry;else items.push(entry)
  save()
  })
  if(item)$('#remove').onclick=()=>modal('Delete '+noun+'?',`<p>${esc(item.name)}</p>`,'Delete',()=>{items.splice(i,1);save()})
 })
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.open&&location.hash&&location.hash!=='#island')location.hash='island'})
 window.onhashchange=e=>{
- preview=undefined
- if(location.hash==='#ranks')ranksBack=new URL(e.oldURL).hash==='#progress'?'Progress':'Quests'
+ preview=undefined;filter='All'
+ if(!location.hash||location.hash==='#island'||!['#edit','#shop','#island'].includes(new URL(e.oldURL).hash))notify('')
+ if(location.hash==='#ranks')ranksBack=new URL(e.oldURL).hash==='#progress'?'Progress':new URL(e.oldURL).hash==='#quests'?'Quests':'Island'
  dlg.close()
  render()
  scrollTo(0,0)
 }
 setInterval(()=>{if(day()!==today){dlg.close();render()}},10000)
-window.onstorage=e=>{if(e.key===key){data=JSON.parse(e.newValue)||initial;dlg.close();render()}}
+function applyRemote(next){
+ const editing=location.hash==='#edit'
+ resetEditor()
+ data=next;dlg.close();render()
+ if(editing)notify('Island updated from another device. Editor refreshed.')
+}
+window.onstorage=e=>{if(e.key===key)applyRemote(JSON.parse(e.newValue)||initial)}
 render()
-const queueSave=connect(key,next=>{data=next;dlg.close();render()})
+const queueSave=connect(key,applyRemote)

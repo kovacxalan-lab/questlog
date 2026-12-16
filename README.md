@@ -17,3 +17,9 @@ Each quest also grants a bankable die. Roll for one to six extra steps with equa
 The Village tab contains three plots with three levels each. Open Album to view companions, equip a crown, cape and staff, and spend coins on focus training. Focus sessions last 5, 15 or 25 minutes. Return and tap Finish after the countdown. Each minute deals one damage plus a flat training bonus per session. Every 60 damage clears a boss and pays twelve coins. Focus coins multiply up to three times within a day.
 
 One of your active quests rotates into the daily mission for two extra coins. Weekly events rotate between quest count, XP and active days. The free pass starts each calendar month. Earned rewards persist. No ads, purchases, AI calls or external game services are involved.
+
+## Tidepool Cove
+
+Open the island at the site root. The pencil opens the layout editor. Drag a prop or select one and tap a destination. Keyboard users can move a focused prop with the arrow keys. Done saves the layout. Stored decorations return through the island shop at no charge. Three check-ins attract a puffin and 25 completed focus minutes attract a turtle. Existing check-ins and focus sessions count.
+
+Daily journal entries, focus notes and saved layouts use the same local and owner-only cloud save as game progress. Paused sessions retain the remaining duration. The browser does not block apps or install OS widgets. The Trail, Village, Album and Season are available under More.

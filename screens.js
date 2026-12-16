@@ -35,13 +35,6 @@ export function page(data,screen){
  return `<div class="row">${pixel(['House','Tower','Mill'][i])}<div class="name">${name}<small>${n?'Level '+n:'Empty plot'}${cost?' · '+cost+' coins':''}</small></div>${cost?btn('build',coins<cost?(cost-coins)+' more':n?'Upgrade':'Build',i,coins<cost):'<b>Max level</b>'}</div>`
  }).join('')+'<p>Build with earned coins. Each upgrade grows the village and changes its skyline.</p><a class="textLink" href="#trail">Roll dice and open chests ›</a>'
  }
- if(screen==='Focus'){
- const hp=60-w.damage%60
- return top+`<h1>Focus battle</h1><div class="battle">${pixel('Beast',w.kills%3)}<div><strong>${bosses[w.kills%3]}</strong>${meter(hp,60)}${hp} / 60 HP · ${w.kills} defeated</div></div>
- <p>Each minute deals 1 damage. Training adds ${training(data)} per session. Defeat a boss for 12 coins and a chest. Extra damage carries over.</p>
- ${data.timer?`<div class="clock" role="timer"></div><div class="actions">${btn('finish','Finish session')}<button data-do="cancel">Cancel timer</button></div>`:`<h2>Choose a session</h2><div class="actions">${[5,15,25].map(n=>btn('start',n+' min',n)).join('')}</div>`}
- <p>Next payout · ${w.nextCombo}× coins. Earn 1 coin per 5 minutes. Each finished session today raises the multiplier by one, up to 3×. It resets at midnight.</p><small>${w.minutes} minutes focused overall</small>`
- }
  if(screen==='Season'){
  const goal=['quests','XP','active days'][w.theme]
  const sunday=date((7-date().getDay())%7).toLocaleDateString('en-US',{month:'short',day:'numeric'})

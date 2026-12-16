@@ -50,9 +50,9 @@ export function world(data,stamp){
 }
 export function finishFocus(data,stamp,now=Date.now()){
  const timer=data.timer
- if(!timer||now<timer.end)return false
+ if(!timer||timer.remaining!=null||now<timer.end)return false
  const combo=world(data,stamp).nextCombo
- ;(data.sessions??=[]).push({day:stamp,minutes:timer.minutes,power:training(data),combo})
+ ;(data.sessions??=[]).push({day:stamp,minutes:timer.minutes,power:training(data),combo,...(timer.note?{note:timer.note}:{})})
  delete data.timer
  return true
 }

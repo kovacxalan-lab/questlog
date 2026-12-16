@@ -67,7 +67,7 @@ test('quest rolls, spending, chest unlocks and old saves',()=>{
  assert.match(page(data,'Album'),/data-do="equip"/)
  assert.match(page(data,'Village'),/stage1/)
  assert.match(page(data,'Season'),/Tier 5/)
- assert.match(page(data,'Focus'),/25 min/)
+ assert.match(page(data,'Village'),/#focus/)
  assert.match(trail(data,false,dice(data)),/Roll die/)
  assert.match(daily(data,s=>s),/Earned/)
 })
@@ -121,4 +121,22 @@ test('rank thresholds, distinct emblems, locked previews and levels beyond Legen
  assert.equal(levelFor(2450),13)
  assert.match(rankOverview(175,5,'Progress'),/825 XP to unlock/)
  assert.match(rankOverview(2450,undefined,'Quests'),/Legend is the highest rank/)
+})
+
+import {map,starter} from './cove.js'
+test('paused focus cannot collect early and keeps its intention',()=>{
+ const data={...structuredClone(initial),timer:{minutes:25,note:'Read',end:500,remaining:400}}
+ assert.equal(finishFocus(data,day(),900),false)
+ delete data.timer.remaining
+ assert.equal(finishFocus(data,day(),900),true)
+ assert.equal(data.sessions[0].note,'Read')
+})
+test('island storage and directional placement survive serialization',()=>{
+ const items=starter()
+ items[0][5]=true
+ items[1][4]=true
+ const html=map(JSON.parse(JSON.stringify(items)),true)
+ assert.doesNotMatch(html,/Move Coconut palm/)
+ assert.match(html,/Move Canvas tent/)
+ assert.match(html,/scale\(-0.86 0.86\)/)
 })
