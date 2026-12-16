@@ -1,9 +1,9 @@
 import {chromium} from 'playwright-core'
 import worker from './dist/server/index.js'
 import assert from 'node:assert/strict'
-const b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']})
+const b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const p=await b.newPage({viewport:{width:1280,height:960}})
-p.setDefaultTimeout(10000)
+p.setDefaultTimeout(30000)
 p.setDefaultNavigationTimeout(30000)
 p.on('pageerror',console.error)
 // Exercise the compiled public package entirely offline with an empty database.
@@ -43,7 +43,15 @@ await p.locator('.player').waitFor()
 await p.setViewportSize({width:320,height:740});await shot('narrow');await p.setViewportSize({width:390,height:840})
 for(const name of ['trail','village','album','focus','season','rewards','progress','ranks','quests']){
  await p.goto('https://questlog.test/#'+name)
- await shot('test-'+name)
+ if(name==='trail'){
+ await p.locator('.rendered canvas').waitFor()
+ const before=await p.evaluate(()=>localStorage.getItem('questlog-v1'))
+ await capture('Trail-phone')
+ await click('[data-do=practice]')
+ await p.locator('[data-do=practice]:enabled').waitFor()
+ assert.equal(await p.evaluate(()=>localStorage.getItem('questlog-v1')),before)
+}
+await shot('test-'+name)
 }
 await click('[data-do=add]')
 await p.fill('input[name=title]','Finish the cardiology question bank and review incorrect answers')
@@ -81,7 +89,9 @@ await p.evaluate(()=>{const state=JSON.parse(localStorage.getItem("questlog-v1")
 await p.reload();await shot("rank");await p.setViewportSize({width:375,height:820});await shot("rankm")
 const go=async name=>{await p.goto('https://questlog.test/#'+name);await p.waitForTimeout(100)}
 await go('trail')
+await p.locator('.rendered canvas').waitFor()
 await click('[data-do=roll]')
+assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem("questlog-v1")).rolls.length),21)
 await click('[data-do=open]')
 await click('form .primary')
 await go('album')

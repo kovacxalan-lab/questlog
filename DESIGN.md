@@ -10,7 +10,7 @@ DM Sans carries headings, reading and controls. Anton sets rank names and the fo
 | --- | --- |
 | Quests | The rank name competed with the artwork. Paired the emblem and name above a single XP meter and gave the quest list quieter headings. |
 | Rank overview | Repeated badges would be hard to distinguish by color alone. Each rank has its own silhouette and written status. Moved the next XP goal up beside the selected emblem on phones. |
-| Trail | Repeated tiles competed with the player. Reserved solid lime for the current position and subdued completed steps. |
+| Trail | Repeated tiles hid the active square. Reserved lime for the courier and current tile, rotated the view to keep the courier visible, and reduced the burst so it leaves the landing readable. |
 | Village | Plain plus signs looked like inactive controls. Replaced them with muted silhouettes of each future structure. |
 | Album | Identical recolored gems made relics hard to identify. Drew a separate silhouette for each, with names and explicit lock states. |
 | Focus | The timer and opponent had similar weight. Separated the countdown from the opponent art and health meter. |
@@ -20,3 +20,8 @@ DM Sans carries headings, reading and controls. Anton sets rank names and the fo
 | Settings and editors | The small header hid save problems. Kept sync status in settings and made warnings available above phone navigation. |
 
 Run npm run build followed by node check.mjs on Linux with Chromium installed at /usr/bin/chromium. The checks use a synthetic save and serve assets directly from the built Worker in the test harness.
+
+
+## Trail rendering
+
+The Trail loads Three.js on demand. The courier, relay station, die, coins and terrain use original geometry in expedition.js and ridge.js. Passing a checkpoint changes progress through the same saved roll as before. Practice plays locally and never saves. Reduced motion skips the throw and camera sequence. Without WebGL 2 the HTML trail retains the same controls and progress.

@@ -1,3 +1,4 @@
+import {glyph} from './hud.js'
 import {day,date,journey,stats} from './game.js'
 import {training,world,canOpen,events,buildings,tiers,built,gear,relics,bosses,season,mission} from './world.js'
 import {hero,item,pixel,orbit} from './art.js'
@@ -15,7 +16,10 @@ export function daily(data,esc){
 }
 export function dice(data){
  const w=world(data,day()),n=canOpen(data,journey(data).laps,day())
- return `<div class="row dice">${pixel('Die')}<div class="name">${plural(w.rolls,'roll')}<small>${data.rolls?.length?'Last roll · '+plural(data.rolls.at(-1),'step'):'One die per quest'}</small></div>${btn('roll','Roll die',0,!w.rolls)}</div>
+ return `<div class="rollBox">
+ <button class="primary" data-do="${w.rolls?'roll':'practice'}">${glyph('roll')}${w.rolls?'Roll die':'Practice roll'}</button>
+ <div>${w.rolls?plural(w.rolls,'roll')+' left':'No rolls left'}<small>${w.rolls?(data.rolls?.length?'Last roll · '+plural(data.rolls.at(-1),'step'):'Ready to roll'):'Practice pays no rewards'}</small></div></div>
+ ${!w.rolls?'<a class="earnRoll" href="#quests">Finish a quest to earn a roll '+glyph('arrow')+'</a>':''}
  <div class="row">${pixel('Chest')}<div class="name">${plural(n,'chest')}<small>4 coins${w.unlocked<12?' + one collectible':''}</small></div>${btn('open','Open',0,!n)}</div><a class="textLink" href="#album">View collection ›</a>`
 }
 export function page(data,screen){

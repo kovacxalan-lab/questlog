@@ -448,3 +448,53 @@ output:not(:empty){position:fixed;bottom:32px;left:50%;translate:-50%;max-width:
  .rankLink b{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){.orbitArt .emblem{animation:none}}
+
+/* Trail */
+article.trail{max-width:1060px;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);gap:32px}
+.run .heading{margin-bottom:16px}
+.run .heading small{font:500 13px var(--mono);color:var(--acid);text-transform:uppercase;margin:0 0 4px}
+.distance{text-align:right}
+.distance b{font:500 21px var(--mono)}
+.distance small{justify-content:end}
+.run .distance small{margin:2px 0 0;color:var(--dim)}
+.tabletop{position:relative;isolation:isolate;overflow:hidden;border-radius:var(--radius);background:var(--surf)}
+.tabletop canvas,.tabletop .ridge{position:absolute;width:100%;height:100%;inset:0}
+.tabletop canvas{touch-action:pan-y;cursor:grab}
+.tabletop canvas:active{cursor:grabbing}
+.tabletop .ridge{z-index:-1;display:none}
+.tabletop.rendered{aspect-ratio:1.04}
+.rendered .ridge{display:block}
+.rendered .board{display:none}
+.trailGoal,.payout,.rollBox,.earnRoll{display:flex;align-items:center;justify-content:center;gap:8px}
+.trailGoal{font-weight:680;margin:12px auto 20px}
+.payout{pointer-events:none;position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:var(--gold);background:var(--bg);padding:7px 12px;border-radius:var(--control);font-weight:800}
+.payout:empty{display:none}
+.rollBox{gap:16px;justify-content:start;font-size:17px;font-weight:720}
+.rollBox small{margin:2px 0 0;font-size:13px;font-weight:500;line-height:1.24}
+.rollBox button{font-size:18px;height:60px;flex:1;max-width:55%;box-shadow:inset 0 -4px 0 #0003}
+.rollBox button svg{width:26px;height:26px}
+.console{padding-top:12px}
+.console .row{margin-top:20px}
+.console .row+.row{margin-top:8px}
+.console p{font-size:15px;margin:10px 0}
+.earnRoll{font-size:14px;color:var(--acid);margin-top:6px}
+.earnRoll+.row{margin-top:6px}
+@media(max-width:850px){
+ article.trail{display:block;max-width:540px}
+ .console{padding-top:0}
+ .run .heading{margin-bottom:12px}
+ .tabletop.rendered{aspect-ratio:1}
+ .trailGoal{font-size:14px;margin:10px auto 16px}
+ .rollBox button{padding:0 10px;font-size:16px}
+ .rollBox{gap:12px;font-size:16px}
+ .rollBox>div{max-width:44%}
+}
+
+.tabletop.rendered:after{content:'';position:absolute;inset:85% 0 0;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+.orbitHint{display:none}
+.trail:has(.rendered) .orbitHint{display:inline}
+.console .textLink{margin-bottom:0}
+@media(max-width:370px){
+ .rollBox button{font-size:14px;gap:6px}
+ .rollBox button svg{width:20px;height:20px}
+}

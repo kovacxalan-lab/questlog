@@ -26,7 +26,12 @@ function notify(msg){
 function save(msg){
  localStorage.setItem(key,JSON.stringify(data));queueSave();dlg.close();render();if(msg)notify(msg)
 }
+let table,playing=false,version=0
 function render(){
+ const view=++version
+ table?.dispose()
+ table=null
+ playing=false
  today=day()
  const screen=['Village','Focus','Album','Season'].find(n=>'#'+n.toLowerCase()===location.hash)
  const viewingRanks=location.hash==='#ranks'
@@ -65,6 +70,12 @@ function render(){
  if(data.spent.length)html+='<h2>Redeemed</h2>'+data.spent.slice().reverse().map(r=>`<div class="row"><div class="name">${esc(r.name)}<small>${r.day}</small></div>−${r.cost} coins</div>`).join('')
  }
  $('article').innerHTML=html;tick()
+ if(tab==='Trail'){
+  const host=$('.tabletop')
+  import('./expedition.js').then(({mount})=>{
+   if(view===version)table=mount(host,{...journey(data),pet:data.pet,buzz:data.buzz})
+  }).catch(()=>{ /* The HTML trail stays playable without WebGL. */ })
+ }
 }
 function tick(){
  const clock=$('.clock')
@@ -94,11 +105,24 @@ document.addEventListener('click',e=>{
  if(action==='close')return dlg.close()
  if(day()!==today){dlg.close();render();return}
  if(action==='settings')return modal('Game settings',`<p id="syncMessage">${esc($('#sync').textContent)}</p><p>Your private cloud save updates across devices. If offline, keep this browser’s data until it syncs. Finish the daily mission marked with a yellow target to earn two extra coins. Daily quests reset at local midnight. Finish one to keep your streak.</p><label><input type="checkbox" name="buzz" ${data.buzz?'checked':''}> Vibrate on completion where supported</label>`,'Save settings',f=>{data.buzz=f.has('buzz');save()})
- if(action==='roll'){
-  const n=roll(data,today)
+ if(playing)return
+ if(action==='roll'||action==='practice'){
+  const practice=action==='practice'
+  const start=journey(data)
+  const n=practice?1+Math.floor(Math.random()*6):roll(data,today)
   if(!n)return
   const gain=stats(data).coins-coins
-  return save('Rolled '+n+(gain?' · +'+gain+' coins':''))
+  const lap=journey(data).laps>start.laps
+  const msg=(practice?'Practice · ':'')+'Rolled '+n+(gain?' · +'+gain+' coins':'')+(lap?' · +1 chest':'')
+  // Commit before animating so navigation or closing the app never loses a roll.
+  if(!practice){localStorage.setItem(key,JSON.stringify(data));queueSave()}
+  const finish=()=>{render();notify(msg)}
+  if(!table)return finish()
+  playing=true
+  document.querySelectorAll('.console button').forEach(b=>b.disabled=true)
+  button.textContent=practice?'Practicing…':'Rolling…'
+  table.play(n,practice?'Practice · '+n:gain?'+'+gain+' coins'+(lap?' + chest':''):'+'+n+(n===1?' step':' steps'),finish)
+  return
  }
  if(action==='open'){
   const w=world(data,today)
